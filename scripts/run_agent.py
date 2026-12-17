@@ -43,8 +43,8 @@ from src.matching.wishlist import Wishlist
 
 ADAPTERS: list[SupermarketAdapter] = [
     AldiNordAdapter(),
-    KauflandAdapter(),
-    TrinkgutAdapter(),
+    KauflandAdapter(store_id=settings.KAUFLAND_STORE_ID),
+    TrinkgutAdapter(market_id=settings.TRINKGUT_MARKET_ID),
 ]
 
 # Edeka nur wenn Filial-ID konfiguriert

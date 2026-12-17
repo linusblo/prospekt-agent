@@ -163,3 +163,16 @@ def test_unreachable_robots_raises_fetch_error():
     with pytest.raises(FetchError):
         sess.get(PAGE_URL)
     assert PAGE_URL not in fake.calls
+
+
+def test_cookies_are_passed_through():
+    class _CookieSession(_FakeSession):
+        def get(self, url, **kwargs):
+            self.last_cookies = kwargs.get("cookies")
+            return super().get(url, **kwargs)
+
+    fake = _CookieSession({PAGE_URL: _FakeResponse(200, "x")})
+    clk = _FakeClock()
+    sess = PoliteSession(session=fake, sleep=clk.sleep, clock=clk.clock)
+    sess.get(PAGE_URL, cookies={"market": "abc"})
+    assert fake.last_cookies == {"market": "abc"}

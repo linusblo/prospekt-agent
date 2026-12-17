@@ -97,8 +97,12 @@ class PoliteSession:
         *,
         params: dict | None = None,
         accept: str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        cookies: dict | None = None,
     ) -> requests.Response:
-        """GET mit robots.txt-Prüfung, Pause und Retry. Wirft FetchError-Unterklassen."""
+        """
+        GET mit robots.txt-Prüfung, Pause und Retry. Wirft FetchError-Unterklassen.
+        cookies: z. B. die Filialauswahl eines Marktes (wie im Browser gesetzt).
+        """
         if not self.allowed(url):
             raise RobotsDisallowed(url)
 
@@ -115,7 +119,7 @@ class PoliteSession:
             self._wait_for_host(url)
             try:
                 resp = self._session.get(
-                    url, params=params, headers=headers,
+                    url, params=params, headers=headers, cookies=cookies,
                     timeout=self._timeout, allow_redirects=True,
                 )
             except (requests.ConnectionError, requests.Timeout) as exc:

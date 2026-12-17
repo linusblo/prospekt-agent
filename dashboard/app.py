@@ -1351,7 +1351,11 @@ with tab_hits:
             from src.adapters.aldi_nord import AldiNordAdapter
             from src.adapters.kaufland import KauflandAdapter
             from src.adapters.trinkgut import TrinkgutAdapter
-            adapters = [AldiNordAdapter(), KauflandAdapter(), TrinkgutAdapter()]
+            adapters = [
+                AldiNordAdapter(),
+                KauflandAdapter(store_id=settings.KAUFLAND_STORE_ID),
+                TrinkgutAdapter(market_id=settings.TRINKGUT_MARKET_ID),
+            ]
             repo_ref = OfferRepository(DB_PATH)
 
             cleaned = repo_ref.cleanup_expired_offers()

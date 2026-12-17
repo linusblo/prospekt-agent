@@ -23,6 +23,8 @@ map:
 options:
   smtp_email: ""
   smtp_password: ""
+  kaufland_store_id: "DE1350"
+  trinkgut_market_id: "a8872ef8-cca3-4488-be40-8981aedf4809"
   edeka_market_id: "071115"
   combi_store_id: "DE-1031632951"
   combi_publisher_id: "DE-42265682"
@@ -32,6 +34,8 @@ options:
 schema:
   smtp_email: str
   smtp_password: str
+  kaufland_store_id: str?
+  trinkgut_market_id: str?
   edeka_market_id: str
   combi_store_id: str
   combi_publisher_id: str

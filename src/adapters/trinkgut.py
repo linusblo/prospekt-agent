@@ -22,9 +22,15 @@ _OFFERS_URL = f"{_BASE_URL}/angebote"
 
 
 class TrinkgutAdapter(SupermarketAdapter):
-    def __init__(self, html_file: str | None = None) -> None:
+    def __init__(self, html_file: str | None = None, market_id: str | None = None) -> None:
+        """
+        market_id: Trinkgut-Markt-ID (UUID aus der Marktsuche auf trinkgut.de).
+                   Ohne ID zeigt die Website nur die überregionalen Angebote;
+                   mit Markt kommen die lokalen Angebote dazu (Cookie "market").
+        """
         self._desc_parser = TrinkgutDescriptionParser()
         self._html_file   = html_file
+        self._market_id   = (market_id or "").strip() or None
 
     @property
     def source_name(self) -> str:
@@ -41,7 +47,10 @@ class TrinkgutAdapter(SupermarketAdapter):
             log.info("Trinkgut: Lade HTML aus Datei %s", self._html_file)
             return Path(self._html_file).read_text(encoding="utf-8")
         log.info("Trinkgut: Lade %s", _OFFERS_URL)
-        resp = get_session().get(_OFFERS_URL)
+        cookies = {"market": self._market_id} if self._market_id else None
+        if self._market_id:
+            log.info("Trinkgut: Markt %s", self._market_id)
+        resp = get_session().get(_OFFERS_URL, cookies=cookies)
         return resp.text
 
     def _parse_offers(self, html: str) -> list[Offer]:

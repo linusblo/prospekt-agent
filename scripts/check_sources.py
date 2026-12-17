@@ -30,7 +30,11 @@ from src.http_client import USER_AGENT, FetchBlocked, FetchError, RobotsDisallow
 
 
 def main() -> int:
-    adapters = [AldiNordAdapter(), KauflandAdapter(), TrinkgutAdapter()]
+    adapters = [
+        AldiNordAdapter(),
+        KauflandAdapter(store_id=settings.KAUFLAND_STORE_ID),
+        TrinkgutAdapter(market_id=settings.TRINKGUT_MARKET_ID),
+    ]
     if settings.EDEKA_MARKET_ID:
         adapters.append(EdekaAdapter(settings.EDEKA_MARKET_ID))
     if settings.COMBI_STORE_ID:

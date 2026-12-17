@@ -24,6 +24,8 @@ except Exception as e:
 pairs = {
     "SMTP_EMAIL":      opts.get("smtp_email",      ""),
     "SMTP_PASSWORD":   opts.get("smtp_password",   ""),
+    "KAUFLAND_STORE_ID":  opts.get("kaufland_store_id",  "DE1350") or "",
+    "TRINKGUT_MARKET_ID": opts.get("trinkgut_market_id", "a8872ef8-cca3-4488-be40-8981aedf4809") or "",
     "EDEKA_MARKET_ID":    opts.get("edeka_market_id",    "071115"),
     "COMBI_STORE_ID":     opts.get("combi_store_id",     "DE-1031632951"),
     "COMBI_PUBLISHER_ID": opts.get("combi_publisher_id", "DE-42265682"),

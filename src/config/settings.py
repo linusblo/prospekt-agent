@@ -26,6 +26,11 @@ class Settings:
                 "SMTP_EMAIL oder SMTP_PASSWORD fehlt in .env — "
                 "E-Mail-Alarm deaktiviert. Konfiguriere beide Werte für Benachrichtigungen."
             )
+        # Kaufland: Filial-ID (leer → Standard-Filiale der Website, Neckarsulm)
+        self.KAUFLAND_STORE_ID: str = os.getenv("KAUFLAND_STORE_ID", "DE1350")
+        # Trinkgut: Markt-ID (leer → nur überregionale Angebote).
+        # Standard: trinkgut Seifert, Lange Wende 111, Arnsberg-Neheim
+        self.TRINKGUT_MARKET_ID: str = os.getenv("TRINKGUT_MARKET_ID", "a8872ef8-cca3-4488-be40-8981aedf4809")
         # Edeka: Filial-ID (leer → Edeka-Adapter wird nicht geladen)
         self.EDEKA_MARKET_ID: str = os.getenv("EDEKA_MARKET_ID", "071115")
         # Combi: Bonial Store-/Publisher-ID (leer → Combi-Adapter wird nicht geladen)

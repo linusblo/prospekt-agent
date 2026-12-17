@@ -22,7 +22,9 @@ Unterstützte Märkte: Aldi Nord, Kaufland, Edeka, Combi, Trinkgut.
 |---|---|---|
 | `smtp_email` | — | Absender-Adresse für E-Mail-Alarme |
 | `smtp_password` | — | Gmail App-Passwort (kein Account-Passwort!) |
-| `edeka_market_id` | `071115` | Edeka Filial-ID (aus der Angebots-URL) |
+| `kaufland_store_id` | `DE1350` | Kaufland-Filiale (DE1350 = Arnsberg-Bruchhausen, Westring 10). Leer = Standard-Filiale Neckarsulm |
+| `trinkgut_market_id` | Seifert, Neheim | Trinkgut-Markt (UUID, Standard = trinkgut Seifert, Lange Wende 111, Arnsberg-Neheim). Leer = nur überregionale Angebote, mit Markt kommen die lokalen dazu |
+| `edeka_market_id` | `071115` | Edeka Filial-ID (071115 = EDEKA Weber, Arnsberg-Neheim) |
 | `combi_store_id` | `DE-1031632951` | Combi Bonial-Store-ID (Wochenprospekt) |
 | `combi_publisher_id` | `DE-42265682` | Combi Bonial-Publisher-ID |
 | `scrape_time` | `06:00` | Uhrzeit des täglichen Scraper-Laufs (HH:MM) |
