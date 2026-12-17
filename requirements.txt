@@ -1,20 +1,17 @@
-requests>=2.31.0
-beautifulsoup4>=4.12.0
-lxml>=5.0.0
-pydantic>=2.5.0
-python-dotenv>=1.0.0
-pyyaml>=6.0.1
-rapidfuzz>=3.5.0
+requests>=2.31.0,<3
+beautifulsoup4>=4.12.0,<5
+lxml>=5.0.0,<7
+pydantic>=2.5.0,<3
+python-dotenv>=1.0.0,<2
+pyyaml>=6.0.1,<7
+rapidfuzz>=3.5.0,<5
 
 # Dashboard
-streamlit>=1.35.0
-pandas>=2.2.0
+streamlit>=1.50.0,<2
+pandas>=2.2.0,<4
 
 # Scheduler (täglicher Scraper-Job)
-schedule>=1.2.0
-
-# TLS-Fingerprint-Spoofing (Edeka-Adapter)
-curl_cffi
+schedule>=1.2.0,<2
 
 # Dev
 pytest>=7.4.0

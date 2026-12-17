@@ -29,13 +29,12 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 from datetime import datetime, timezone
 from typing import Any
 
-import requests
 
 from .base import SupermarketAdapter
+from ..http_client import FetchBlocked, RobotsDisallowed, get_session
 from ..models.offer import Offer, Supermarket
 from src.utils.brand_resolver import resolve_brand
 
@@ -46,15 +45,6 @@ BONIAL_BASE = "https://www.bonialserviceswidget.de/de"
 _DEFAULT_STORE_ID     = "DE-1031632951"   # Combi Bergheim
 _DEFAULT_PUBLISHER_ID = "DE-42265682"
 
-_PAGE_DELAY = 0.3   # Sekunden Pause zwischen Seiten-Requests
-
-_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json",
-}
 
 _UNIT_NORM: dict[str, str] = {
     "l": "L", "liter": "L",
@@ -102,11 +92,9 @@ class CombiAdapter(SupermarketAdapter):
     def fetch_offers(self) -> list[Offer]:
         now = datetime.now(timezone.utc)
 
-        try:
-            brochure_id, page_count = self._fetch_brochure_info()
-        except Exception:
-            log.error("Combi: Broschüren-Liste konnte nicht geladen werden", exc_info=True)
-            return []
+        # Fehler beim Laden der Broschüren-Liste werden an run_agent weitergereicht,
+        # damit der Markt-Status (blockiert/Fehler) korrekt gespeichert wird.
+        brochure_id, page_count = self._fetch_brochure_info()
 
         if brochure_id is None:
             log.warning("Combi: Keine aktive Broschüre mit Angeboten gefunden")
@@ -119,6 +107,8 @@ class CombiAdapter(SupermarketAdapter):
         for page in range(page_count):
             try:
                 raw_offers = self._fetch_page(brochure_id, page)
+            except (FetchBlocked, RobotsDisallowed):
+                raise
             except Exception:
                 log.error("Combi: Seite %d konnte nicht geladen werden", page, exc_info=True)
                 continue
@@ -129,9 +119,6 @@ class CombiAdapter(SupermarketAdapter):
                     continue
                 seen_ids.add(offer.product_slug)
                 offers.append(offer)
-
-            if page < page_count - 1:
-                time.sleep(_PAGE_DELAY)
 
         log.info("Combi: %d Angebote gefunden", len(offers))
         return offers
@@ -145,8 +132,7 @@ class CombiAdapter(SupermarketAdapter):
             "hasOffers": "true",
         }
         log.info("Combi: Lade Broschüren-Liste …")
-        resp = requests.get(url, headers=_HEADERS, params=params, timeout=30)
-        resp.raise_for_status()
+        resp = get_session().get(url, params=params, accept="application/json")
         brochures = resp.json().get("brochures") or []
         if not brochures:
             return None, 0
@@ -156,10 +142,7 @@ class CombiAdapter(SupermarketAdapter):
     def _fetch_page(self, brochure_id: str, page: int) -> list[dict]:
         url = f"{BONIAL_BASE}/v2/offers/{brochure_id}"
         log.info("Combi: Lade Seite %d …", page)
-        resp = requests.get(
-            url, headers=_HEADERS, params={"pages": page}, timeout=30,
-        )
-        resp.raise_for_status()
+        resp = get_session().get(url, params={"pages": page}, accept="application/json")
         data = resp.json()
         return data if isinstance(data, list) else []
 

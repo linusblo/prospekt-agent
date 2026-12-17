@@ -115,4 +115,7 @@ Das reicht für lokale `docker build`-Tests.
 - **Build-Strategie:** `git clone --depth 1 --branch ${GIT_TAG}` im Dockerfile
 - **Prozessmanagement:** supervisord (Streamlit + Scheduler als separate Prozesse)
 - **Scraper-Schedule:** täglich zur konfigurierten Uhrzeit via `schedule`-Library
-- **HTTP-Fingerprinting:** `curl_cffi` mit Chrome-Impersonation für Edeka
+- **HTTP-Abrufe:** gemeinsame Schicht `src/http_client.py` – ehrlicher User-Agent, robots.txt-Prüfung,
+  2 s Pause pro Host, Retry nur bei Netzwerk-/Serverfehlern, Abbruch bei 403/429 (keine Umgehung von Bot-Schutz)
+- **Ausfallsicher:** Angebote eines Marktes werden nur nach erfolgreichem Abruf ersetzt;
+  Status pro Markt steht im Dashboard-Tab „Status“

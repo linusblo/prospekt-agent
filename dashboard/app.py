@@ -767,19 +767,19 @@ def _render_offer_group(
         with c_add:
             if on_sl:
                 if st.button("✓", key=btn_key,
-                             use_container_width=True,
+                             width="stretch",
                              help="Aus Einkaufsliste entfernen"):
                     _sl_remove_by_keys(src, slug)
                     st.rerun()
             else:
                 if st.button("＋", key=btn_key,
-                             use_container_width=True,
+                             width="stretch",
                              help="Zur Einkaufsliste hinzufügen"):
                     _sl_add(o)
                     st.rerun()
         with c_excl:
             if st.button("✕", key=excl_btn_key,
-                         use_container_width=True,
+                         width="stretch",
                          help="Dauerhaft ausblenden"):
                 _repo_excl = OfferRepository(DB_PATH)
                 _wl_id = next(
@@ -814,7 +814,7 @@ def _render_offer_group(
                         "Basispreis": alt_bp or "–",
                         "Gültig bis": format_german_date(alt.get("valid_until")),
                     })
-                st.dataframe(pd.DataFrame(alt_rows), hide_index=True, use_container_width=True)
+                st.dataframe(pd.DataFrame(alt_rows), hide_index=True, width="stretch")
 
 
 def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) -> None:
@@ -916,13 +916,13 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     with c_btn:
         if on_sl:
             if st.button("✓", key=btn_key,
-                         use_container_width=True,
+                         width="stretch",
                          help="Aus Einkaufsliste entfernen"):
                 _sl_remove_by_keys(src, slug)
                 st.rerun()
         else:
             if st.button("＋", key=btn_key,
-                         use_container_width=True,
+                         width="stretch",
                          help="Zur Einkaufsliste hinzufügen"):
                 _sl_add(o)
                 st.rerun()
@@ -988,7 +988,7 @@ def _wishlist_add_dialog(offer: dict) -> None:
         "Hinzufügen",
         type="primary",
         disabled=(is_duplicate or not hauptbegriff.strip() or not brand_input.strip()),
-        use_container_width=True,
+        width="stretch",
     ):
         try:
             OfferRepository(DB_PATH).add_wishlist_item(
@@ -1013,7 +1013,7 @@ def _wishlist_add_dialog(offer: dict) -> None:
                 f"**'{hauptbegriff.strip()}'** existiert bereits."
             )
 
-    if col_cancel.button("Abbrechen", use_container_width=True):
+    if col_cancel.button("Abbrechen", width="stretch"):
         st.rerun()
 
 
@@ -1021,11 +1021,11 @@ def _wishlist_add_dialog(offer: dict) -> None:
 def _confirm_delete(item_id: int, item_name: str) -> None:
     st.warning(f'**"{item_name}"** wird dauerhaft gelöscht.')
     col1, col2 = st.columns(2)
-    if col1.button("🗑️ Ja, löschen", type="primary", use_container_width=True):
+    if col1.button("🗑️ Ja, löschen", type="primary", width="stretch"):
         OfferRepository(DB_PATH).delete_wishlist_item(item_id)
         st.cache_data.clear()
         st.rerun()
-    if col2.button("Abbrechen", use_container_width=True):
+    if col2.button("Abbrechen", width="stretch"):
         st.rerun()
 
 
@@ -1148,8 +1148,8 @@ def _wishlist_form(edit_id: int | None = None) -> None:
 
     st.divider()
     col_save, col_cancel = st.columns(2)
-    save_clicked   = col_save.button("💾 Speichern", type="primary", use_container_width=True)
-    cancel_clicked = col_cancel.button("✕ Abbrechen", use_container_width=True)
+    save_clicked   = col_save.button("💾 Speichern", type="primary", width="stretch")
+    cancel_clicked = col_cancel.button("✕ Abbrechen", width="stretch")
 
     if cancel_clicked:
         st.rerun()
@@ -1249,7 +1249,7 @@ with tab_hits:
             label_visibility="collapsed",
         )
     with col_refresh:
-        if st.button("↻ Aktualisieren", use_container_width=True):
+        if st.button("↻ Aktualisieren", width="stretch"):
             from src.adapters.aldi_nord import AldiNordAdapter
             from src.adapters.kaufland import KauflandAdapter
             from src.adapters.trinkgut import TrinkgutAdapter
@@ -1428,13 +1428,13 @@ with tab_shop:
 
     with col_sb:
         bc1, bc2, bc3 = st.columns(3)
-        if bc1.button("Erledigte löschen", use_container_width=True):
+        if bc1.button("Erledigte löschen", width="stretch"):
             _repo_sl.clear_checked_items()
             st.rerun()
-        if bc2.button("Liste leeren", use_container_width=True):
+        if bc2.button("Liste leeren", width="stretch"):
             _repo_sl.clear_shopping_list()
             st.rerun()
-        if bc3.button("Per E-Mail", use_container_width=True):
+        if bc3.button("Per E-Mail", width="stretch"):
             if settings.email_configured:
                 _send_shopping_list_email(sl_items)
                 st.toast("E-Mail versendet!")
@@ -1528,7 +1528,7 @@ with tab_wish:
         unsafe_allow_html=True,
     )
     with col_wb:
-        if st.button("+ Neu", use_container_width=True):
+        if st.button("+ Neu", width="stretch"):
             _wishlist_form(edit_id=None)
 
     rows = _wishlist_rows()
@@ -1598,9 +1598,9 @@ with tab_wish:
                         key=f"active_{item_id}",
                         on_change=_on_toggle,
                     )
-                    if st.button("Bearbeiten", key=f"edit_{item_id}", use_container_width=True):
+                    if st.button("Bearbeiten", key=f"edit_{item_id}", width="stretch"):
                         _wishlist_form(edit_id=item_id)
-                    if st.button("Löschen", key=f"del_{item_id}", use_container_width=True):
+                    if st.button("Löschen", key=f"del_{item_id}", width="stretch"):
                         _confirm_delete(item_id, item_name)
 
                 if not is_active:
@@ -1619,7 +1619,7 @@ with tab_wish:
                             if _c2.button(
                                 "Wieder anzeigen",
                                 key=f"unexcl_{_ex['id']}",
-                                use_container_width=True,
+                                width="stretch",
                             ):
                                 OfferRepository(DB_PATH).remove_exclude(_ex["id"])
                                 st.cache_data.clear()
@@ -1728,7 +1728,7 @@ with tab_all:
             on_select="rerun",
             selection_mode="single-row",
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
             key="all_offers_df",
         )
 
@@ -1756,19 +1756,19 @@ with tab_all:
             with _ac1:
                 if _row["Liste"] == "✓":
                     st.button("✓ Auf Liste", key="ao_sl_on",
-                              disabled=True, use_container_width=True)
+                              disabled=True, width="stretch")
                 elif _sel_offer and st.button("+ Zur Liste", key="ao_sl_add",
-                                              use_container_width=True):
+                                              width="stretch"):
                     _sl_add(_sel_offer)
                     st.rerun()
 
             with _ac2:
                 if _row["Wishlist"] == "✓":
                     st.button("✓ In Wishlist", key="ao_wl_on",
-                              disabled=True, use_container_width=True,
+                              disabled=True, width="stretch",
                               help="Diese Marke wird bereits verfolgt.")
                 elif _sel_offer and st.button("+ Zur Wishlist", key="ao_wl_add",
-                                              use_container_width=True):
+                                              width="stretch"):
                     _wishlist_add_dialog(_sel_offer)
         else:
             st.caption("Zeile auswählen für Aktionen.")
@@ -1874,7 +1874,7 @@ with tab_hist:
 
                         st.altair_chart(
                             alt.layer(*layers).properties(height=320),
-                            use_container_width=True,
+                            width="stretch",
                         )
 
                     except ImportError:
@@ -1891,7 +1891,7 @@ with tab_hist:
                             "Preis":  f"{h['sale_price']:.2f} €",
                         } for h in last5]),
                         hide_index=True,
-                        use_container_width=False,
+                        width="content",
                     )
 
                 # Cross-Market-Hinweis (wenn andere Märkte existieren)
@@ -1944,8 +1944,41 @@ with tab_status:
 
     st.divider()
 
-    # ── E-Mail / Alert-Status ──
+    # ── Status pro Markt (aus scrape_runs) ──
     repo_st = OfferRepository(DB_PATH)
+    st.markdown("**Märkte beim letzten Abruf**")
+    runs = repo_st.get_latest_scrape_runs()
+    if not runs:
+        st.caption("Noch keine Abrufe protokolliert – erscheint nach dem nächsten Scraper-Lauf.")
+    else:
+        _STATUS_LABEL = {
+            "ok":         "✅ OK",
+            "empty":      "⚠️ Keine Angebote gefunden",
+            "suspicious": "⚠️ Ungewöhnlich wenige Angebote",
+            "blocked":    "⛔ Vom Markt blockiert",
+            "robots":     "⛔ Laut robots.txt nicht erlaubt",
+            "error":      "❌ Fehler",
+        }
+        status_rows = []
+        for r in runs:
+            status_rows.append({
+                "Markt":            get_display_name(r["source"]),
+                "Status":           _STATUS_LABEL.get(r["status"], r["status"]),
+                "Angebote":         r["offer_count"],
+                "Letzter Abruf":    _time_ago(r["finished_at"]),
+                "Zuletzt erfolgreich": _time_ago(r["last_ok_at"]) if r.get("last_ok_at") else "–",
+                "Hinweis":          r.get("message") or "",
+            })
+        st.dataframe(pd.DataFrame(status_rows), hide_index=True, width="stretch")
+        if any(r["status"] != "ok" for r in runs):
+            st.caption(
+                "Bei Problemen bleiben die zuletzt erfolgreich geladenen Angebote "
+                "dieses Marktes erhalten."
+            )
+
+    st.divider()
+
+    # ── E-Mail / Alert-Status ──
     alerts_today = repo_st.count_alerts_sent_today()
     email_ok = "✅ konfiguriert" if settings.email_configured else "❌ nicht konfiguriert"
 

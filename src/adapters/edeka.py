@@ -24,10 +24,10 @@ import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-import requests
 from bs4 import BeautifulSoup
 
 from .base import SupermarketAdapter
+from ..http_client import get_session
 from ..models.offer import Offer, Supermarket
 from ..models.sales_unit_parser import SalesUnitParser
 from src.utils.brand_resolver import resolve_brand
@@ -37,11 +37,6 @@ log = logging.getLogger(__name__)
 _BASE_URL   = "https://www.edeka.de"
 _MARKET_URL = f"{_BASE_URL}/maerkte/{{market_id}}/angebote/"
 
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "de-DE,de;q=0.9",
-}
 
 _UUID_RE = re.compile(r"^#angebot-(.+)$")
 
@@ -78,15 +73,7 @@ class EdekaAdapter(SupermarketAdapter):
             return Path(self._html_file).read_text(encoding="utf-8")
 
         log.info("Edeka: Lade %s", self._url)
-        from curl_cffi import requests as curl_requests
-        resp = curl_requests.get(
-            self._url,
-            headers=_HEADERS,
-            allow_redirects=True,
-            impersonate="chrome120",
-            timeout=30,
-        )
-        resp.raise_for_status()
+        resp = get_session().get(self._url)
         size_kb = len(resp.content) / 1024
         log.info("Edeka: %.0f KB HTML geladen", size_kb)
         return resp.text

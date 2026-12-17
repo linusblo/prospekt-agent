@@ -5,24 +5,15 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-import requests
 from bs4 import BeautifulSoup
 
 from .base import SupermarketAdapter
+from ..http_client import get_session
 from ..models.offer import Offer, Supermarket
 from ..models.sales_unit_parser import SalesUnitParser
 
 log = logging.getLogger(__name__)
 
-_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "de-DE,de;q=0.9",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
 
 
 class AldiNordAdapter(SupermarketAdapter):
@@ -52,8 +43,7 @@ class AldiNordAdapter(SupermarketAdapter):
             return Path(self._html_file).read_text(encoding="utf-8")
 
         log.info("AldiNord: Lade %s", self.URL)
-        response = requests.get(self.URL, headers=_HEADERS, timeout=30)
-        response.raise_for_status()
+        response = get_session().get(self.URL)
         return response.text
 
     def _parse_offers(self, html: str) -> list[Offer]:
