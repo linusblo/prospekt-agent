@@ -42,6 +42,23 @@ class Settings:
                 "Setze EDEKA_MARKET_ID=<FilialID> um Edeka-Angebote zu laden."
             )
 
+        # Push-Benachrichtigungen über Home Assistant (Companion-App)
+        # Komma-getrennte notify-Dienste, z. B. "mobile_app_linus_handy,mobile_app_papa"
+        self.PUSH_NOTIFY_SERVICES: list[str] = [
+            s.strip() for s in os.getenv("PUSH_NOTIFY_SERVICES", "").split(",") if s.strip()
+        ]
+        supervisor_token = os.getenv("SUPERVISOR_TOKEN", "")
+        # Im Add-on: Supervisor-Proxy zur HA-API. Lokal: HA_URL + HA_TOKEN setzen.
+        self.HA_URL: str = os.getenv("HA_URL") or (
+            "http://supervisor/core" if supervisor_token else ""
+        )
+        self.HA_TOKEN: str = os.getenv("HA_TOKEN") or supervisor_token
+        # Link, der beim Tippen auf die Benachrichtigung geöffnet wird (optional)
+        self.DASHBOARD_URL: str = os.getenv("DASHBOARD_URL", "")
+        self.push_configured: bool = bool(
+            self.PUSH_NOTIFY_SERVICES and self.HA_URL and self.HA_TOKEN
+        )
+
 
 # Modulweite Singleton-Instanz
 settings = Settings()

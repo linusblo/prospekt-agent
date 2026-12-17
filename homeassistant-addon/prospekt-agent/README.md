@@ -26,6 +26,20 @@ Unterstützte Märkte: Aldi Nord, Kaufland, Edeka, Combi, Trinkgut.
 | `combi_store_id` | `DE-1031632951` | Combi Bonial-Store-ID (Wochenprospekt) |
 | `combi_publisher_id` | `DE-42265682` | Combi Bonial-Publisher-ID |
 | `scrape_time` | `06:00` | Uhrzeit des täglichen Scraper-Laufs (HH:MM) |
+| `push_notify_services` | — | notify-Dienst(e) der Home-Assistant-App für Push, komma-getrennt (z. B. `mobile_app_linus_handy, mobile_app_papa`) |
+| `dashboard_url` | — | Link, der beim Tippen auf eine Push-Nachricht geöffnet wird (z. B. `http://192.168.178.195:8501`) |
+
+### Push-Benachrichtigungen einrichten
+
+1. Auf jedem Handy die **Home-Assistant-App** installieren und mit eurem Home Assistant verbinden.
+2. In Home Assistant unter *Entwicklerwerkzeuge → Aktionen* nach `notify.mobile_app_` suchen –
+   dort steht der Name pro Gerät, z. B. `notify.mobile_app_linus_handy`.
+3. Diese Namen (mit oder ohne `notify.`) bei `push_notify_services` eintragen und das Add-on neu starten.
+4. Im Dashboard unter **Status → Test-Push senden** prüfen, ob die Nachricht ankommt.
+
+Eine Push-Nachricht kommt, wenn ein Wishlist-Treffer ein **Top-Preis** ist (Ampel 🟢: günstiger als die
+meisten Preise der letzten Wochen) oder eine eigene Alarm-Schwelle unterschreitet. Jedes Angebot wird pro
+Angebotswoche nur einmal gemeldet; bei mehr als drei Treffern gleichzeitig kommt eine Sammel-Nachricht.
 
 ---
 

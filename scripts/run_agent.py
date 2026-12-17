@@ -163,7 +163,11 @@ def main() -> None:
 
     # ── Matching über alle aktiven Angebote ──
     active_offers = repo.get_active_offers()
-    matcher = Matcher(wishlist, food_only=True, repository=repo)
+    # Ausgeblendete Produkte (Dashboard „✕“) auch hier berücksichtigen → keine Pushs dafür
+    matcher = Matcher(
+        wishlist, food_only=True, repository=repo,
+        excluded=repo.get_all_excludes_as_matcher_dict(),
+    )
     results_by_item = matcher.match_all(active_offers)
 
     any_match = False
@@ -179,6 +183,20 @@ def main() -> None:
 
     if not any_match:
         print("\nKeine Wunschlisten-Treffer in den aktuellen Angeboten.")
+
+    # ── Push-Benachrichtigungen (Home Assistant) ──
+    if settings.push_configured:
+        from src.notifications.push_checker import send_push_notifications
+        from src.notifications.push_sender import HomeAssistantPush
+
+        all_products = [mp for prods in results_by_item.values() for mp in prods]
+        pushed = send_push_notifications(
+            all_products, repo, HomeAssistantPush.from_settings(settings),
+            dashboard_url=settings.DASHBOARD_URL or None,
+        )
+        log.info("%d Angebot(e) per Push gemeldet.", pushed)
+    else:
+        log.info("Push nicht konfiguriert → übersprungen.")
 
     # ── E-Mail-Alarme prüfen ──
     if settings.email_configured:

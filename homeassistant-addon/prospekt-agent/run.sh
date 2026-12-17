@@ -28,6 +28,8 @@ pairs = {
     "COMBI_STORE_ID":     opts.get("combi_store_id",     "DE-1031632951"),
     "COMBI_PUBLISHER_ID": opts.get("combi_publisher_id", "DE-42265682"),
     "SCRAPE_TIME":        opts.get("scrape_time",        "06:00"),
+    "PUSH_NOTIFY_SERVICES": opts.get("push_notify_services", "") or "",
+    "DASHBOARD_URL":        opts.get("dashboard_url",        "") or "",
 }
 for k, v in pairs.items():
     v = str(v).replace("'", "'\\''")   # Shell-sicheres Escaping

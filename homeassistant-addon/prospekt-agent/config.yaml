@@ -9,6 +9,9 @@ startup: services
 boot: auto
 init: false
 
+# Zugriff auf die Home-Assistant-API (für Push-Benachrichtigungen über die Companion-App)
+homeassistant_api: true
+
 ports:
   8501/tcp: 8501
 ports_description:
@@ -24,6 +27,8 @@ options:
   combi_store_id: "DE-1031632951"
   combi_publisher_id: "DE-42265682"
   scrape_time: "06:00"
+  push_notify_services: ""
+  dashboard_url: ""
 schema:
   smtp_email: str
   smtp_password: str
@@ -31,3 +36,5 @@ schema:
   combi_store_id: str
   combi_publisher_id: str
   scrape_time: str
+  push_notify_services: str?
+  dashboard_url: str?

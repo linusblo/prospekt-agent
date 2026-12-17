@@ -14,6 +14,7 @@ RUN git clone --depth 1 --branch ${GIT_TAG} \
     && cp -r /tmp/repo/src         ./src         \
     && cp -r /tmp/repo/dashboard   ./dashboard   \
     && cp -r /tmp/repo/scripts     ./scripts     \
+    && cp -r /tmp/repo/.streamlit  ./.streamlit  \
     && cp    /tmp/repo/requirements.txt . \
     && cp    /tmp/repo/wishlist.yaml    . \
     && rm -rf /tmp/repo

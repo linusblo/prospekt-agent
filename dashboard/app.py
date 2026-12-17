@@ -42,49 +42,90 @@ st.set_page_config(page_title="Prospekt-Agent", layout="wide")
 # ---------------------------------------------------------------------------
 st.markdown("""
 <style>
-/* ── Design Tokens ─────────────────────────────────────────── */
+/* ── Design Tokens (passend zu .streamlit/config.toml) ─────── */
 :root {
+    --bg:         #0f131a;
     --card:       #171c26;
+    --card-hover: #1c2230;
     --card-border:#262d3b;
+    --text:       #e6eaf0;
+    --text-soft:  #c5cdd9;
     --text-dim:   #8b93a3;
     --green:      #34d399;
     --green-dim:  rgba(52,211,153,0.12);
     --amber:      #fbbf24;
     --amber-dim:  rgba(251,191,36,0.12);
+    --red:        #f87171;
+    --red-dim:    rgba(248,113,113,0.12);
+    --grey:       #6b7280;
 }
 
-/* Tabs: kein Emoji-Padding, dezente Schrift */
-.stTabs [data-baseweb="tab-list"] { gap: 4px; }
+/* Seite */
+.block-container { padding-top: 1.6rem !important; max-width: 1200px; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"] { gap: 2px; border-bottom: 1px solid var(--card-border); }
 .stTabs [data-baseweb="tab"] {
-    font-size: 14px; font-weight: 500; color: #6b7280;
-    padding: 6px 14px; border-radius: 6px 6px 0 0;
+    font-size: 14px; font-weight: 500; color: var(--text-dim);
+    padding: 8px 16px; border-radius: 8px 8px 0 0;
 }
-.stTabs [aria-selected="true"] { color: #111827; }
+.stTabs [aria-selected="true"] { color: var(--text); }
 
-/* Buttons dezenter */
+/* Buttons */
 .stButton > button {
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
-    background: #ffffff;
-    color: #374151;
-    font-size: 13px;
-    font-weight: 500;
+    border-radius: 9px;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    color: var(--text-soft);
+    font-size: 13px; font-weight: 500;
     padding: 4px 14px;
 }
-.stButton > button:hover { background: #f9fafb; box-shadow: none; }
-
-/* Divider dünner */
-hr { border-top: 1px solid #f3f4f6 !important; margin: 12px 0 !important; }
-
-/* Metriken kompakter */
-[data-testid="metric-container"] [data-testid="stMetricValue"] {
-    font-size: 22px !important;
+.stButton > button:hover {
+    background: var(--card-hover); border-color: var(--green); color: var(--text);
 }
 
-/* Block-Container mehr Luft */
-.block-container { padding-top: 1.5rem !important; }
+/* Trennlinien, Metriken */
+hr { border-top: 1px solid var(--card-border) !important; margin: 14px 0 !important; }
+[data-testid="stMetricValue"] { font-size: 24px !important; }
+[data-testid="stMetricLabel"] { color: var(--text-dim) !important; }
 
-/* ── Markt-Filter-Pills: grüne Selektion + Farbpunkte ─────────── */
+/* Expander, Container mit Rahmen */
+[data-testid="stExpander"] details,
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: var(--card-border) !important; border-radius: 12px !important;
+}
+
+/* ── Eigene Bausteine ─────────────────────────────────────── */
+.pa-title    { font-size: 26px; font-weight: 750; color: var(--text); margin: 0; }
+.pa-subtitle { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+.pa-h2       { font-size: 20px; font-weight: 700; color: var(--text); margin: 4px 0 10px 0; }
+.pa-section  { font-size: 15px; font-weight: 700; color: var(--text); margin: 22px 0 6px 0; }
+
+.pa-kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin: 14px 0 18px 0; }
+@media (max-width: 760px) { .pa-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.pa-kpi {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+    padding: 12px 16px;
+}
+.pa-kpi-label { font-size: 12px; color: var(--text-dim); }
+.pa-kpi-value { font-size: 22px; font-weight: 700; color: var(--text); margin-top: 2px; }
+.pa-kpi-hint  { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+.pa-kpi.green .pa-kpi-value { color: var(--green); }
+.pa-kpi.amber .pa-kpi-value { color: var(--amber); }
+.pa-kpi.red   .pa-kpi-value { color: var(--red); }
+
+.pa-pill {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+}
+.pa-pill.green { background: var(--green-dim); color: var(--green); }
+.pa-pill.amber { background: var(--amber-dim); color: var(--amber); }
+.pa-pill.red   { background: var(--red-dim);   color: var(--red); }
+.pa-pill.grey  { background: rgba(156,163,175,0.12); color: #9ca3af; }
+.pa-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+/* ── Markt-Filter-Pills: grüne Selektion + Farbpunkte ─────── */
 [data-testid="stPills"] button[aria-pressed="true"],
 [data-testid="stPills"] button[aria-selected="true"] {
     background-color: var(--green-dim) !important;
@@ -93,7 +134,7 @@ hr { border-top: 1px solid #f3f4f6 !important; margin: 12px 0 !important; }
 }
 /* Farbpunkte je Markt (alphabetisch: aldi_nord, combi, edeka, kaufland, trinkgut) */
 [data-testid="stPills"] button:nth-of-type(1)::before { content: "● "; color: #00b2e3; }
-[data-testid="stPills"] button:nth-of-type(2)::before { content: "● "; color: #005ca9; }
+[data-testid="stPills"] button:nth-of-type(2)::before { content: "● "; color: #3b82f6; }
 [data-testid="stPills"] button:nth-of-type(3)::before { content: "● "; color: #ffd500; }
 [data-testid="stPills"] button:nth-of-type(4)::before { content: "● "; color: #e10915; }
 [data-testid="stPills"] button:nth-of-type(5)::before { content: "● "; color: #f39200; }
@@ -138,6 +179,15 @@ def _distinct_brands() -> list[str]:
 @st.cache_data(ttl=60)
 def _distinct_categories() -> list[str]:
     return OfferRepository(DB_PATH).get_distinct_categories()
+
+
+@st.cache_data(ttl=60)
+def _latest_scrape_runs() -> list[dict]:
+    return OfferRepository(DB_PATH).get_latest_scrape_runs()
+
+
+def _eur(value: float) -> str:
+    return f"{value:.2f} €".replace(".", ",")
 
 
 @st.cache_data(ttl=60)
@@ -199,7 +249,7 @@ def _fmt_base_price(o: dict, card: bool = False) -> str:
         return ""
 
     has_ab = bool(o.get("base_price_has_prefix")) and not card
-    price_part = f"{v:.2f}" if v_max is None else f"{v:.2f} - {v_max:.2f}"
+    price_part = (f"{v:.2f}" if v_max is None else f"{v:.2f} – {v_max:.2f}").replace(".", ",")
     prefix_str = "ab " if has_ab else ""
     suffix_str = " *" if card else ""
 
@@ -373,7 +423,7 @@ def _send_shopping_list_email(items: list[dict]) -> None:
             f"<tr><td style='padding:5px 0'>{i['product_name']}</td>"
             f"<td style='padding:5px 0;color:#666;font-size:12px'>{i.get('sales_unit') or ''}</td>"
             f"<td style='padding:5px 0;text-align:right;font-weight:600'>"
-            f"{'~~' if i.get('checked') else ''}{i['sale_price']:.2f} €</td></tr>"
+            f"{'~~' if i.get('checked') else ''}{_eur(i['sale_price'])}</td></tr>"
             for i in sorted(mkt_items, key=lambda x: x["product_name"])
         )
         market_html += f"""
@@ -384,14 +434,14 @@ def _send_shopping_list_email(items: list[dict]) -> None:
     {rows_html}
     <tr style="border-top:1px solid #eee">
       <td colspan="2" style="padding:8px 0;color:#555;font-size:13px">Summe</td>
-      <td style="padding:8px 0;text-align:right;font-weight:700">{mkt_sum:.2f} €</td>
+      <td style="padding:8px 0;text-align:right;font-weight:700">{_eur(mkt_sum)}</td>
     </tr>
   </table>
 </div>"""
 
     savings_html = (
         f'<div style="color:#16a34a;font-size:13px;margin-top:6px">'
-        f'Ersparnis: ~{savings:.2f} € gegenüber UVP</div>'
+        f'Ersparnis: ~{_eur(savings)} gegenüber UVP</div>'
     ) if savings > 0 else ""
 
     body = f"""<!DOCTYPE html>
@@ -399,7 +449,7 @@ def _send_shopping_list_email(items: list[dict]) -> None:
   <h2 style="font-size:22px;color:#111">Deine Einkaufsliste</h2>
   {market_html}
   <div style="border-top:2px solid #111;margin-top:20px;padding-top:14px">
-    <div style="font-size:18px;font-weight:700">Gesamtsumme: {total:.2f} €</div>
+    <div style="font-size:18px;font-weight:700">Gesamtsumme: {_eur(total)}</div>
     {savings_html}
   </div>
   <p style="color:#bbb;font-size:12px;margin-top:28px">Generiert vom Prospekt-Agent</p>
@@ -429,19 +479,35 @@ def _market_color(src: str) -> str:
     return _MARKET_COLORS.get(src, "#262d3b")
 
 
+_RATING_CLASS = {"green": "green", "yellow": "amber", "red": "red", "no_data": "grey"}
+_RATING_BORDER = {"green": "#34d399", "yellow": "#fbbf24", "red": "#f87171", "no_data": "#4b5563"}
+
+
 def _rating_dot_html(rating: dict | None) -> str:
+    """Ampel-Bewertung als farbige Pill; Erklärung als Tooltip."""
     if not rating:
         return ""
     lvl   = rating.get("level", "no_data")
-    label = _html.escape(rating.get("label", "–").replace("Tendenz: ", ""))
-    colors = {"green": "#34d399", "yellow": "#fbbf24", "red": "#ef4444", "no_data": "#9ca3af"}
-    color  = colors.get(lvl, "#9ca3af")
+    label = rating.get("label", "–").replace("Tendenz: ", "")
+    if lvl == "green":
+        label = "Top-Preis"
+    title = _html.escape(rating.get("explanation") or "", quote=True)
     return (
-        f'<span style="display:inline-flex;align-items:center;gap:4px">'
-        f'<span style="width:7px;height:7px;border-radius:50%;background:{color};'
-        f'display:inline-block;flex-shrink:0"></span>'
-        f'<span>{label}</span></span>'
+        f'<span class="pa-pill {_RATING_CLASS.get(lvl, "grey")}" title="{title}">'
+        f'● {_html.escape(label)}</span>'
     )
+
+
+def _market_badge_html(src: str, suffix: str = "", url: str | None = None) -> str:
+    """Markt als kleiner Badge mit Markenfarbe."""
+    name = _html.escape(get_display_name(src)) + _html.escape(suffix)
+    dot = f'<span class="pa-dot" style="background:{_market_color(src)}"></span>'
+    inner = f'{dot}<span>{name}{" ↗" if url else ""}</span>'
+    style = ("display:inline-flex;align-items:center;gap:5px;color:var(--text-soft);"
+             "text-decoration:none;white-space:nowrap")
+    if url:
+        return f'<a href="{_html.escape(url)}" target="_blank" style="{style}">{inner}</a>'
+    return f'<span style="{style}">{inner}</span>'
 
 
 def _savings_summary(matched: dict[str, list[dict]]) -> tuple[float, int, int, str]:
@@ -466,7 +532,7 @@ def _savings_summary(matched: dict[str, list[dict]]) -> tuple[float, int, int, s
                     disc   = o.get("discount_percent") or 0
                     mkt    = get_display_name(o.get("source") or "")
                     best_t = (
-                        f"{o.get('name','')} — {sale:.2f} € statt {orig:.2f} €"
+                        f"{o.get('name','')} — {_eur(sale)} statt {_eur(orig)}"
                         f" (−{disc:.0f}%) bei {mkt}"
                     )
     return total, n_prod, len(markets), best_t
@@ -529,7 +595,7 @@ def _card_html_UNUSED(  # kept for reference, replaced by native Streamlit below
     )
     old_el = (
         f'<div style="font-size:11px;color:#9ca3af;text-decoration:line-through;'
-        f'margin-top:1px">{orig:.2f} €</div>'
+        f'margin-top:1px">{_eur(orig)}</div>'
         if orig else ""
     )
 
@@ -554,7 +620,7 @@ def _card_html_UNUSED(  # kept for reference, replaced by native Streamlit below
     )
 
     card_el = (
-        f'<span style="font-size:10px;color:#7c3aed">🃏 {card_p:.2f} €*</span>'
+        f'<span style="font-size:10px;color:#7c3aed">🃏 {_eur(card_p)}*</span>'
         if card_p else ""
     )
 
@@ -566,7 +632,7 @@ padding:14px 16px;margin:6px 0;display:flex;gap:14px;align-items:flex-start">
       <div style="flex:1;min-width:0">{name_block}{brand_el}</div>
       <div style="text-align:right;flex-shrink:0">
         <div style="display:flex;align-items:baseline;gap:4px;justify-content:flex-end">
-          <span style="font-size:18px;font-weight:700;color:#111">{price:.2f} €</span>{disc_badge}
+          <span style="font-size:18px;font-weight:700;color:#111">{_eur(price)}</span>{disc_badge}
         </div>
         {old_el}{r_el}
       </div>
@@ -619,12 +685,27 @@ def _render_offer_group(
 ) -> None:
     """Rendert eine Wishlist-Gruppe — HTML-Cards mit Streamlit-Buttons."""
     n = len(products)
+    # Top-Preise zuerst, dann nach Rabatt
+    _lvl_rank = {"green": 0, "yellow": 1, "red": 2, "no_data": 3}
+    products = sorted(
+        products,
+        key=lambda p: (
+            _lvl_rank.get((p.get("rating") or {}).get("level", "no_data"), 3),
+            -(p["primary"].get("discount_percent") or 0),
+        ),
+    )
+    n_top = sum(1 for p in products if (p.get("rating") or {}).get("level") == "green")
+    top_badge = (
+        f'<span class="pa-pill green" style="margin-left:8px">● {n_top} Top-Preis'
+        f'{"e" if n_top != 1 else ""}</span>' if n_top else ""
+    )
     st.markdown(
-        f'<div style="font-size:14px;font-weight:600;color:#c5cdd9;'
-        f'margin:18px 0 4px 0;border-bottom:1px solid var(--card-border);padding-bottom:6px">'
+        f'<div style="display:flex;align-items:center;font-size:15px;font-weight:700;'
+        f'color:var(--text);margin:20px 0 6px 0;padding-bottom:6px;'
+        f'border-bottom:1px solid var(--card-border)">'
         f'{_html.escape(item_name)}'
         f'<span style="font-size:12px;font-weight:400;color:var(--text-dim);margin-left:8px">'
-        f'{n} Treffer</span></div>',
+        f'{n} Treffer</span>{top_badge}</div>',
         unsafe_allow_html=True,
     )
 
@@ -650,9 +731,9 @@ def _render_offer_group(
         img_el = (
             f'<img src="{_html.escape(img_url)}" '
             f'style="width:56px;height:56px;object-fit:contain;border-radius:8px;'
-            f'background:#1e2533;flex-shrink:0">'
+            f'background:#232a38;flex-shrink:0">'
             if img_url else
-            '<div style="width:56px;height:56px;border-radius:8px;background:#1e2533;flex-shrink:0"></div>'
+            '<div style="width:56px;height:56px;border-radius:10px;background:#232a38;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px">🛒</div>'
         )
 
         # ── Name-Zeile ───────────────────────────────────────────
@@ -661,7 +742,7 @@ def _render_offer_group(
             if n_var > 3:
                 preview += f" (+{n_var-3})"
             name_line = (
-                f'<span style="color:#c5cdd9">{n_var} Sorten</span>'
+                f'<span style="color:var(--text)">{n_var} Sorten</span>'
                 f'<span style="font-size:11px;color:var(--text-dim);margin-left:6px">{preview}</span>'
             )
         else:
@@ -670,7 +751,7 @@ def _render_offer_group(
             brand_part = (
                 f' · <span style="color:var(--text-dim)">{brand_h}</span>' if brand_h else ""
             )
-            name_line = f'<span style="color:#c5cdd9">{name_h}</span>{brand_part}'
+            name_line = f'<span style="color:var(--text)">{name_h}</span>{brand_part}'
 
         # ── Meta-Zeile ───────────────────────────────────────────
         meta_items = []
@@ -685,14 +766,7 @@ def _render_offer_group(
             mkt_sfx += f" +{len(alts)}"
         if p_count > 1:
             mkt_sfx += f" ×{p_count}"
-        if _ov_url:
-            meta_items.append(
-                f'<a href="{_html.escape(_ov_url)}" target="_blank" '
-                f'style="color:var(--text-dim);text-decoration:none">'
-                f'{market_name} ↗{_html.escape(mkt_sfx)}</a>'
-            )
-        else:
-            meta_items.append(f'{market_name}{_html.escape(mkt_sfx)}')
+        meta_items.insert(0, _market_badge_html(src, mkt_sfx, _ov_url))
         if upcoming:
             starts_txt = _starts_in_text(o.get("valid_from"))
             if starts_txt and starts_txt != "heute":
@@ -712,7 +786,7 @@ def _render_offer_group(
         # ── Preis-Block (flat string → keine Leerzeilen im f-string-Template) ──
         orig_span = (
             f'<span style="font-size:13px;color:var(--text-dim);'
-            f'text-decoration:line-through;margin-right:6px">{orig:.2f} €</span>'
+            f'text-decoration:line-through;margin-right:6px">{_eur(orig)}</span>'
             if orig else ""
         )
         disc_el = (
@@ -723,22 +797,22 @@ def _render_offer_group(
         )
         card_el = (
             f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
-            f'💳 {card_p:.2f} € mit Karte</div>'
+            f'💳 {_eur(card_p)} mit Karte</div>'
             if card_p else ""
         )
         price_block = (
             f'<div style="display:flex;align-items:baseline;justify-content:flex-end">'
             f'{orig_span}'
-            f'<span style="font-size:20px;font-weight:700;color:#e8ecf2">{price:.2f} €</span>'
+            f'<span style="font-size:21px;font-weight:750;color:var(--text)">{_eur(price)}</span>'
             f'</div>'
             + disc_el + card_el
         )
 
-        border_color = _market_color(src)
+        border_color = _RATING_BORDER.get((rating or {}).get("level", "no_data"), "#4b5563")
         card_html = (
             f'<div style="background:var(--card);border:1px solid var(--card-border);'
-            f'border-left:3px solid {border_color};border-radius:10px;padding:10px 14px;'
-            f'margin:4px 0;display:flex;gap:12px;align-items:center">'
+            f'border-left:4px solid {border_color};border-radius:12px;padding:12px 16px;'
+            f'margin:4px 0;display:flex;gap:14px;align-items:center">'
             f'{img_el}'
             f'<div style="flex:1;min-width:0;overflow:hidden">'
             f'<div style="font-size:15px;font-weight:600;line-height:1.3;'
@@ -805,9 +879,9 @@ def _render_offer_group(
                 for alt in alts:
                     alt_bp    = _fmt_base_price(alt)
                     alt_card  = alt.get("card_price")
-                    preis_str = f"{alt.get('sale_price', 0):.2f} €"
+                    preis_str = f"{_eur(alt.get('sale_price', 0))}"
                     if alt_card:
-                        preis_str += f" (🃏 {alt_card:.2f} €*)"
+                        preis_str += f" (🃏 {_eur(alt_card)}*)"
                     alt_rows.append({
                         "Markt":      get_display_name(alt.get("source") or ""),
                         "Preis":      preis_str,
@@ -833,9 +907,9 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     img_el = (
         f'<img src="{_html.escape(img_url)}" '
         f'style="width:56px;height:56px;object-fit:contain;border-radius:8px;'
-        f'background:#1e2533;flex-shrink:0">'
+        f'background:#232a38;flex-shrink:0">'
         if img_url else
-        '<div style="width:56px;height:56px;border-radius:8px;background:#1e2533;flex-shrink:0"></div>'
+        '<div style="width:56px;height:56px;border-radius:10px;background:#232a38;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px">🛒</div>'
     )
 
     name_h  = _html.escape(o.get("name") or "")
@@ -847,15 +921,7 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     meta_items = []
     if unit_raw or bp_str:
         meta_items.append(_html.escape(unit_raw + (f" · {bp_str}" if bp_str else "")))
-    _ov_url     = get_overview_url(src)
-    market_name = _html.escape(get_display_name(src))
-    if _ov_url:
-        meta_items.append(
-            f'<a href="{_html.escape(_ov_url)}" target="_blank" '
-            f'style="color:var(--text-dim);text-decoration:none">{market_name} ↗</a>'
-        )
-    else:
-        meta_items.append(market_name)
+    meta_items.insert(0, _market_badge_html(src, "", get_overview_url(src)))
     date_str = _html.escape(format_german_date(o.get("valid_until")))
     if date_str:
         meta_items.append(date_str)
@@ -865,7 +931,7 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
 
     orig_span = (
         f'<span style="font-size:13px;color:var(--text-dim);'
-        f'text-decoration:line-through;margin-right:6px">{orig:.2f} €</span>'
+        f'text-decoration:line-through;margin-right:6px">{_eur(orig)}</span>'
         if orig else ""
     )
     disc_el = (
@@ -876,13 +942,13 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     )
     card_el = (
         f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
-        f'💳 {card_p:.2f} € mit Karte</div>'
+        f'💳 {_eur(card_p)} mit Karte</div>'
         if card_p else ""
     )
     price_block = (
         f'<div style="display:flex;align-items:baseline;justify-content:flex-end">'
         f'{orig_span}'
-        f'<span style="font-size:20px;font-weight:700;color:#e8ecf2">{price:.2f} €</span>'
+        f'<span style="font-size:21px;font-weight:750;color:var(--text)">{_eur(price)}</span>'
         f'</div>'
         + disc_el + card_el
     )
@@ -896,7 +962,7 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
         f'<div style="flex:1;min-width:0;overflow:hidden">'
         f'<div style="font-size:15px;font-weight:600;line-height:1.3;'
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
-        f'<span style="color:#c5cdd9">{name_h}</span>{brand_part}</div>'
+        f'<span style="color:var(--text)">{name_h}</span>{brand_part}</div>'
         f'<div style="font-size:12.5px;color:var(--text-dim);margin-top:4px;'
         f'display:flex;gap:6px;flex-wrap:wrap;align-items:center">{meta_row}</div>'
         f'</div>'
@@ -1210,18 +1276,56 @@ def _wishlist_form(edit_id: int | None = None) -> None:
 # Seitenheader
 # ---------------------------------------------------------------------------
 
-st.markdown(
-    '<h1 style="font-size:28px;font-weight:700;color:#111;margin-bottom:2px">Prospekt-Agent</h1>',
-    unsafe_allow_html=True,
-)
-st.caption(f"Stand: {_german_now()}")
-
 if not Path(DB_PATH).exists():
+    st.markdown('<div class="pa-title">🛒 Prospekt-Agent</div>', unsafe_allow_html=True)
     st.error(
         f"Datenbank nicht gefunden: `{DB_PATH}`  \n"
         "Bitte zuerst `python scripts/run_agent.py` ausführen."
     )
     st.stop()
+
+
+def _render_header() -> None:
+    """Kopfbereich mit Titel und Kennzahlen auf einen Blick."""
+    now_dt = datetime.now(timezone.utc)
+    current = [
+        p for prods in _load_matched_products().values() for p in prods
+        if not (_parse_iso_to_dt(p["primary"].get("valid_from")) or now_dt) > now_dt
+    ]
+    n_top = sum(1 for p in current if (p.get("rating") or {}).get("level") == "green")
+    savings = sum(
+        max((p["primary"].get("original_price") or 0) - (p["primary"].get("sale_price") or 0), 0)
+        for p in current
+    )
+    runs = _latest_scrape_runs()
+    n_ok = sum(1 for r in runs if r["status"] == "ok")
+    last_run = max((r["finished_at"] for r in runs), default=None)
+    markets_cls = "green" if runs and n_ok == len(runs) else ("amber" if n_ok else "red")
+    markets_val = f"{n_ok}/{len(runs)}" if runs else "–"
+    last_txt = _time_ago(last_run) if last_run else "noch kein Abruf"
+    push_txt = "🔔 Push aktiv" if settings.push_configured else "🔕 Push aus"
+
+    st.markdown(f"""
+<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
+  <div>
+    <div class="pa-title">🛒 Prospekt-Agent</div>
+    <div class="pa-subtitle">{_german_now()} · letzter Abruf {last_txt}</div>
+  </div>
+  <span class="pa-pill {'green' if settings.push_configured else 'grey'}">{push_txt}</span>
+</div>
+<div class="pa-kpis">
+  <div class="pa-kpi green"><div class="pa-kpi-label">Top-Preise</div>
+    <div class="pa-kpi-value">{n_top}</div><div class="pa-kpi-hint">historisch sehr günstig</div></div>
+  <div class="pa-kpi"><div class="pa-kpi-label">Treffer diese Woche</div>
+    <div class="pa-kpi-value">{len(current)}</div><div class="pa-kpi-hint">aus deiner Wishlist</div></div>
+  <div class="pa-kpi green"><div class="pa-kpi-label">Mögliche Ersparnis</div>
+    <div class="pa-kpi-value">{_eur(savings)}</div><div class="pa-kpi-hint">gegenüber Normalpreis</div></div>
+  <div class="pa-kpi {markets_cls}"><div class="pa-kpi-label">Märkte OK</div>
+    <div class="pa-kpi-value">{markets_val}</div><div class="pa-kpi-hint">beim letzten Abruf</div></div>
+</div>""", unsafe_allow_html=True)
+
+
+_render_header()
 
 # ---------------------------------------------------------------------------
 # Tabs
@@ -1233,12 +1337,6 @@ tab_hits, tab_shop, tab_wish, tab_all, tab_hist, tab_status = st.tabs(
 
 # ── Tab 1: Treffer ──────────────────────────────────────────────────────────
 with tab_hits:
-    st.markdown(
-        '<div style="font-size:22px;font-weight:700;color:#111;margin-bottom:8px">'
-        'Deine Treffer</div>',
-        unsafe_allow_html=True,
-    )
-
     # ── Toolbar: Suche + Aktualisieren in einer Zeile (Change 7) ────────────
     col_search, col_refresh = st.columns([5, 1])
     with col_search:
@@ -1355,34 +1453,23 @@ with tab_hits:
             n_current  = sum(len(v) for v in current_by_item.values())
             n_upcoming = len(upcoming_list)
 
-            # ── Spar-Banner (Change 6) ───────────────────────────────────────
-            total_s, n_prod, n_mkts, best_deal = _savings_summary(current_by_item)
-            if total_s > 0:
-                best_short = (best_deal[:75] + "…") if len(best_deal) > 75 else best_deal
-                best_part  = (
-                    f'<div style="font-size:13px;color:var(--text-dim);'
-                    f'flex-shrink:0;text-align:right;max-width:300px">'
-                    f'Bester Deal: {_html.escape(best_short)}</div>'
-                ) if best_deal else ""
-                st.markdown(f"""
-<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;
-background:var(--green-dim);border:1px solid rgba(52,211,153,0.25);
-border-radius:12px;padding:14px 20px;margin-bottom:16px">
-  <div style="font-size:26px;font-weight:700;color:var(--green);flex-shrink:0">
-    {total_s:.2f} €
-  </div>
-  <div style="font-size:13px;color:var(--text-dim);flex:1">
-    mögliche Ersparnis · {n_prod} Angebote · {n_mkts} Märkte
-  </div>
-  {best_part}
-</div>""", unsafe_allow_html=True)
+            # ── Bester Deal (Gesamt-Ersparnis steht oben in den Kennzahlen) ──
+            _, _, _, best_deal = _savings_summary(current_by_item)
+            if best_deal:
+                st.markdown(
+                    f'<div style="background:var(--green-dim);border:1px solid rgba(52,211,153,0.25);'
+                    f'border-radius:12px;padding:10px 16px;margin:4px 0 10px 0;font-size:13.5px;'
+                    f'color:var(--text-soft)">🏆 <b style="color:var(--green)">Bester Deal:</b> '
+                    f'{_html.escape(best_deal)}</div>',
+                    unsafe_allow_html=True,
+                )
 
             st.caption(f"{n_current} aktuelle · {n_upcoming} kommende Treffer")
 
             _current_sl_keys = _sl_keys()
 
             st.markdown(
-                '<div style="font-size:16px;font-weight:700;color:#111;margin:20px 0 4px 0">'
+                '<div style="font-size:16px;font-weight:700;color:var(--text);margin:20px 0 4px 0">'
                 'Aktuelle Angebote</div>',
                 unsafe_allow_html=True,
             )
@@ -1395,10 +1482,10 @@ border-radius:12px;padding:14px 20px;margin-bottom:16px">
 
             if upcoming_by_item:
                 st.markdown(
-                    '<div style="font-size:16px;font-weight:700;color:#111;margin:28px 0 6px 0">'
+                    '<div style="font-size:16px;font-weight:700;color:var(--text);margin:28px 0 6px 0">'
                     'Kommende Angebote</div>'
                     '<div style="display:inline-block;font-size:15px;font-weight:600;'
-                    'color:#92400e;background:#fef3c7;padding:3px 10px;border-radius:6px;'
+                    'color:var(--amber);background:var(--amber-dim);padding:3px 10px;border-radius:6px;'
                     'margin-bottom:8px">'
                     'gültig ab nächster Woche</div>',
                     unsafe_allow_html=True,
@@ -1417,14 +1504,14 @@ with tab_shop:
     col_sh, col_sb = st.columns([3, 2])
     with col_sh:
         st.markdown(
-            '<div style="font-size:22px;font-weight:700;color:#111;margin-bottom:4px">'
+            '<div style="font-size:22px;font-weight:700;color:var(--text);margin-bottom:4px">'
             'Einkaufsliste</div>',
             unsafe_allow_html=True,
         )
         if n_sl > 0:
             total_sl   = sum(i["sale_price"] or 0 for i in sl_items if not i["checked"])
             unchecked  = sum(1 for i in sl_items if not i["checked"])
-            st.caption(f"{unchecked} offen · {n_sl - unchecked} erledigt · Gesamt: {total_sl:.2f} €")
+            st.caption(f"{unchecked} offen · {n_sl - unchecked} erledigt · Gesamt: {_eur(total_sl)}")
 
     with col_sb:
         bc1, bc2, bc3 = st.columns(3)
@@ -1489,9 +1576,9 @@ with tab_shop:
                         price = it.get("sale_price")
                         orig  = it.get("original_price")
                         if price:
-                            p_md = f"~~{price:.2f} €~~" if checked else f"**{price:.2f} €**"
+                            p_md = f"~~{_eur(price)}~~" if checked else f"**{_eur(price)}**"
                             if orig and orig > price:
-                                p_md += f"  \n~~{orig:.2f} €~~"
+                                p_md += f"  \n~~{_eur(orig)}~~"
                             st.markdown(p_md)
 
                     with c_rm:
@@ -1502,7 +1589,7 @@ with tab_shop:
                 st.markdown(
                     f'<div style="text-align:right;color:#555;font-size:13px;'
                     f'margin-top:4px">Summe {mkt_name}: '
-                    f'<strong>{mkt_total:.2f} €</strong></div>',
+                    f'<strong>{_eur(mkt_total)}</strong></div>',
                     unsafe_allow_html=True,
                 )
 
@@ -1510,12 +1597,12 @@ with tab_shop:
         savings = grand_orig - grand_total
         savings_txt = (
             f'  \n<span style="color:#16a34a;font-size:13px">'
-            f'Ersparnis: ~{savings:.2f} € gegenüber UVP</span>'
+            f'Ersparnis: ~{_eur(savings)} gegenüber UVP</span>'
             if savings > 0.01 else ""
         )
         st.markdown(
             f'<div style="text-align:right;font-size:17px;font-weight:700;'
-            f'margin-top:14px">Gesamtsumme: {grand_total:.2f} €{savings_txt}</div>',
+            f'margin-top:14px">Gesamtsumme: {_eur(grand_total)}{savings_txt}</div>',
             unsafe_allow_html=True,
         )
 
@@ -1523,7 +1610,7 @@ with tab_shop:
 with tab_wish:
     col_wh, col_wb = st.columns([5, 1])
     col_wh.markdown(
-        '<div style="font-size:22px;font-weight:700;color:#111;margin-bottom:4px">'
+        '<div style="font-size:22px;font-weight:700;color:var(--text);margin-bottom:4px">'
         'Meine Wunschliste</div>',
         unsafe_allow_html=True,
     )
@@ -1582,7 +1669,7 @@ with tab_wish:
 
                     limits = []
                     if max_price:
-                        limits.append(f"Max {max_price:.2f} €")
+                        limits.append(f"Max {_eur(max_price)}")
                     if unit_filter:
                         limits.append(f"Einheit: {unit_filter}")
                     if limits:
@@ -1833,9 +1920,9 @@ with tab_hist:
                 n_pts    = len(prices)
 
                 c1, c2, c3, c4 = st.columns(4)
-                c1.metric("Min Preis",    f"{min_p:.2f} €")
-                c2.metric("Max Preis",    f"{max_p:.2f} €")
-                c3.metric("Median",       f"{med_p:.2f} €")
+                c1.metric("Min Preis",    f"{_eur(min_p)}")
+                c2.metric("Max Preis",    f"{_eur(max_p)}")
+                c3.metric("Median",       f"{_eur(med_p)}")
                 c4.metric("Datenpunkte",  n_pts)
 
                 # Chart
@@ -1888,7 +1975,7 @@ with tab_hist:
                     st.dataframe(
                         pd.DataFrame([{
                             "Datum":  h["scraped_at"][:10],
-                            "Preis":  f"{h['sale_price']:.2f} €",
+                            "Preis":  f"{_eur(h['sale_price'])}",
                         } for h in last5]),
                         hide_index=True,
                         width="content",
@@ -1913,7 +2000,7 @@ with tab_hist:
 # ── Tab 5: Status ────────────────────────────────────────────────────────────
 with tab_status:
     st.markdown(
-        '<div style="font-size:22px;font-weight:700;color:#111;margin-bottom:12px">Status</div>',
+        '<div style="font-size:22px;font-weight:700;color:var(--text);margin-bottom:12px">Status</div>',
         unsafe_allow_html=True,
     )
 
@@ -1975,6 +2062,39 @@ with tab_status:
                 "Bei Problemen bleiben die zuletzt erfolgreich geladenen Angebote "
                 "dieses Marktes erhalten."
             )
+
+    st.divider()
+
+    # ── Push-Benachrichtigungen ──
+    st.markdown("**Push-Benachrichtigungen**")
+    if settings.push_configured:
+        targets = ", ".join(f"notify.{s.removeprefix('notify.')}" for s in settings.PUSH_NOTIFY_SERVICES)
+        st.markdown(
+            f'<span class="pa-pill green">● aktiv</span> '
+            f'<span style="color:var(--text-dim);font-size:13px">an {_html.escape(targets)} · '
+            f'bei Top-Preisen und unterschrittenen Alarm-Schwellen</span>',
+            unsafe_allow_html=True,
+        )
+        if st.button("🔔 Test-Push senden", key="push_test"):
+            from src.notifications.push_sender import HomeAssistantPush
+            n_ok = HomeAssistantPush.from_settings(settings).send(
+                "🛒 Prospekt-Agent",
+                "Test erfolgreich – so sehen deine Angebots-Benachrichtigungen aus.",
+                url=settings.DASHBOARD_URL or None,
+                tag="prospekt-test",
+            )
+            if n_ok:
+                st.success(f"Test-Push an {n_ok} Gerät(e) geschickt.")
+            else:
+                st.error("Push fehlgeschlagen – Namen der notify-Dienste prüfen (Add-on-Logs).")
+    else:
+        st.markdown(
+            '<span class="pa-pill grey">● aus</span> '
+            '<span style="color:var(--text-dim);font-size:13px">In den Add-on-Optionen bei '
+            '<code>push_notify_services</code> den notify-Dienst deiner Home-Assistant-App '
+            'eintragen, z. B. <code>mobile_app_dein_handy</code>.</span>',
+            unsafe_allow_html=True,
+        )
 
     st.divider()
 
