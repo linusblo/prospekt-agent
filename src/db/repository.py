@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS offers (
     card_base_price_value_max REAL,
     card_base_price_unit      TEXT,
     card_discount_percent     REAL,
+    original_price_label      TEXT,
     UNIQUE(source, product_slug)
 )
 """
@@ -62,12 +63,14 @@ INSERT INTO offers (
     valid_from, valid_until,
     image_url, category_ids, scraped_at,
     card_price, card_base_price_value, card_base_price_value_max,
-    card_base_price_unit, card_discount_percent
+    card_base_price_unit, card_discount_percent,
+    original_price_label
 ) VALUES (
     ?,?,?,?,  ?,?,  ?,?,?,
     ?,?,?,?,  ?,?,  ?,?,  ?,?,
     ?,?,?,
-    ?,?,?,?,?
+    ?,?,?,?,?,
+    ?
 )
 ON CONFLICT(source, product_slug) DO UPDATE SET
     name                      = excluded.name,
@@ -94,7 +97,8 @@ ON CONFLICT(source, product_slug) DO UPDATE SET
     card_base_price_value     = excluded.card_base_price_value,
     card_base_price_value_max = excluded.card_base_price_value_max,
     card_base_price_unit      = excluded.card_base_price_unit,
-    card_discount_percent     = excluded.card_discount_percent
+    card_discount_percent     = excluded.card_discount_percent,
+    original_price_label      = excluded.original_price_label
 """
 
 # ---------------------------------------------------------------------------
@@ -368,6 +372,7 @@ class OfferRepository:
             _add_column_if_missing(conn, "offers", "card_base_price_value_max", "REAL")
             _add_column_if_missing(conn, "offers", "card_base_price_unit",      "TEXT")
             _add_column_if_missing(conn, "offers", "card_discount_percent",     "REAL")
+            _add_column_if_missing(conn, "offers", "original_price_label",      "TEXT")
             # Phase C3: Alert-Spalten in wishlist_items
             _add_column_if_missing(conn, "wishlist_items", "alert_enabled",         "INTEGER NOT NULL DEFAULT 0")
             _add_column_if_missing(conn, "wishlist_items", "alert_max_base_price",  "REAL")
@@ -1086,6 +1091,7 @@ def _offer_to_row(offer: Offer) -> tuple:
         offer.card_base_price_value_max,
         offer.card_base_price_unit,
         offer.card_discount_percent,
+        offer.original_price_label,
     )
 
 

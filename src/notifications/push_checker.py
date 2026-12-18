@@ -124,7 +124,8 @@ def format_single(c: PushCandidate) -> tuple[str, str]:
     orig = o.get("original_price")
     if orig and orig > price:
         disc = o.get("discount_percent")
-        parts.append(f"statt {_eur(orig)}" + (f" (−{disc:.0f} %)" if disc else ""))
+        label = "UVP" if (o.get("original_price_label") or "").upper() == "UVP" else "statt"
+        parts.append(f"{label} {_eur(orig)}" + (f" (−{disc:.0f} %)" if disc else ""))
     bp = o.get("base_price_value")
     if bp:
         parts.append(f"{_eur(bp)}/{o.get('base_price_unit') or '?'}")

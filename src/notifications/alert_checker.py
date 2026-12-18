@@ -118,7 +118,8 @@ def _build_email_body(
     valid_until = format_german_date(offer.get("valid_until"))
     rating_lbl  = mp.price_rating.label if mp.price_rating else "–"
 
-    orig_html = f" <s style='color:#aaa'>{orig:.2f} €</s>" if orig else ""
+    uvp_pfx   = "UVP " if (offer.get("original_price_label") or "").upper() == "UVP" else ""
+    orig_html = f" <s style='color:#aaa'>{uvp_pfx}{orig:.2f} €</s>" if orig else ""
     bp_str    = f"{bp:.2f} €/{bp_unit}" if bp else "–"
 
     if alert_type == "base_price" and item.alert_max_base_price:

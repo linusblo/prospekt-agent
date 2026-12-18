@@ -40,6 +40,7 @@ class Offer(BaseModel):
     # Preis
     sale_price: float
     original_price: float | None = None     # strikePrice
+    original_price_label: str | None = None # "UVP" = Herstellerpreis, kein echter Normalpreis
     discount_percent: float | None = None   # berechnet aus orig/sale
 
     # Basispreis

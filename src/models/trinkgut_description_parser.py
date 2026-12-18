@@ -78,6 +78,14 @@ class TrinkgutDescriptionParser:
         if not before_paren:
             return None
 
+        # Beschreibende Zusätze vorne abtrennen:
+        # "teilweise koffeinhaltig, Kasten = 20 x 0,5 l Glas" → "Kasten = 20 x 0,5 l Glas"
+        segments = [seg.strip() for seg in re.split(r",\s+", before_paren) if seg.strip()]   # "0,5" bleibt heil
+        for seg in reversed(segments):
+            if "=" in seg or re.search(r"\d", seg):
+                before_paren = seg
+                break
+
         # Erste Variante nehmen (vor "/")
         first_variant = before_paren.split("/")[0].strip()
 

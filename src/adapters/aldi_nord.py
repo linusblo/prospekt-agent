@@ -107,6 +107,8 @@ class AldiNordAdapter(SupermarketAdapter):
 
         strike = price_info.get("strikePrice") or {}
         original_price = strike.get("strikePriceValue")
+        # Aldi kennzeichnet Herstellerpreise mit strikePriceLabel "UVP"
+        original_label = (strike.get("strikePriceLabel") or "").strip() or None
 
         # Basispreis (Liter-/Kilo-Preis)
         base_prices = price_info.get("basePrice") or []
@@ -137,6 +139,7 @@ class AldiNordAdapter(SupermarketAdapter):
             long_description=product.get("longDescription") or None,
             sale_price=sale_price,
             original_price=float(original_price) if original_price is not None else None,
+            original_price_label=original_label if original_price is not None else None,
             base_price_value=float(base_price_value) if base_price_value is not None else None,
             base_price_unit=base_price_unit,
             sales_unit_raw=sales_unit_raw or None,

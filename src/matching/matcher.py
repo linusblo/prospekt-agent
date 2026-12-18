@@ -173,7 +173,7 @@ class Matcher:
             matched_on.append("brand")
 
         search_terms = {item.name} | set(item.keywords)
-        if not _matches_words(search_terms, _offer_text(offer)):
+        if not _matches_as_product(search_terms, _offer_text(offer)):
             return False, []
         matched_on.append("keywords")
 
@@ -421,6 +421,27 @@ def _matches_words(terms: set[str], text: str) -> bool:
         normalized = normalize_for_matching(term)
         if re.search(r"\b" + re.escape(normalized) + r"\b", text):
             return True
+    return False
+
+
+# "Scheiben mit Skyr", "Joghurt mit echten Erdbeeren": das Suchwort ist hier nur
+# Zutat, nicht das Produkt selbst.
+_INGREDIENT_PREFIX_RE = re.compile(r"\bmit (?:\w+ )?$")
+
+
+def _matches_as_product(terms: set[str], text: str) -> bool:
+    """
+    Wie _matches_words, ignoriert aber Treffer, bei denen das Suchwort nur
+    als Zutat genannt wird ("… mit Skyr"). Kommt das Wort zusätzlich an anderer
+    Stelle vor (z. B. "Skyr Joghurt mit Skyr-Kulturen"), zählt es weiterhin.
+    """
+    for term in terms:
+        normalized = normalize_for_matching(term)
+        if not normalized:
+            continue
+        for m in re.finditer(r"\b" + re.escape(normalized) + r"\b", text):
+            if not _INGREDIENT_PREFIX_RE.search(text[:m.start()]):
+                return True
     return False
 
 
