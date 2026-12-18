@@ -76,7 +76,15 @@ def _run_adapter(
     try:
         offers = adapter.fetch_offers()
     except RobotsDisallowed as exc:
-        log.warning("  %s übersprungen: %s", source, exc)
+        # robots.txt ist ein dauerhaftes "Nein": alte Angebote dieses Markts lassen
+        # sich nie mehr aktualisieren und würden veraltet weiter angezeigt.
+        # Erst beim zweiten Mal in Folge löschen — ein einmaliger Ausreißer
+        # (z. B. kurzzeitig fehlerhafte robots.txt) kostet so keine Daten.
+        previous = {r["source"]: r["status"] for r in repo.get_latest_scrape_runs()}.get(source)
+        removed = 0
+        if previous == SCRAPE_STATUS_ROBOTS:
+            removed = repo.delete_all_offers_for_source(source)
+        log.warning("  %s übersprungen: %s (%d alte Angebote entfernt)", source, exc, removed)
         repo.record_scrape_run(source, SCRAPE_STATUS_ROBOTS, 0, started, str(exc))
         return 0
     except FetchBlocked as exc:

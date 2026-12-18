@@ -9,6 +9,19 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
+# s6-overlay (HA-Basisimages) legt die Container-Umgebung zusätzlich als Dateien ab.
+# Prozesse, die nicht über with-contenv gestartet werden, sehen z. B. SUPERVISOR_TOKEN
+# sonst nicht.
+_S6_ENV_DIR = "/run/s6/container_environment"
+
+
+def _read_s6_env(name: str) -> str:
+    try:
+        with open(os.path.join(_S6_ENV_DIR, name), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
 
 class Settings:
     SMTP_HOST: str = "smtp.gmail.com"
@@ -52,7 +65,7 @@ class Settings:
         self.PUSH_NOTIFY_SERVICES: list[str] = [
             s.strip() for s in os.getenv("PUSH_NOTIFY_SERVICES", "").split(",") if s.strip()
         ]
-        supervisor_token = os.getenv("SUPERVISOR_TOKEN", "")
+        supervisor_token = os.getenv("SUPERVISOR_TOKEN", "") or _read_s6_env("SUPERVISOR_TOKEN")
         # Im Add-on: Supervisor-Proxy zur HA-API. Lokal: HA_URL + HA_TOKEN setzen.
         self.HA_URL: str = os.getenv("HA_URL") or (
             "http://supervisor/core" if supervisor_token else ""

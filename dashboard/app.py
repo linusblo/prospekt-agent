@@ -24,7 +24,7 @@ from src.config.settings import settings
 from src.db.repository import OfferRepository
 from src.matching.matcher import Matcher
 from src.matching.wishlist import Wishlist, WishlistItem
-from src.utils.formatting import format_german_date
+from src.utils.formatting import format_german_date, is_uvp, real_original_price
 
 # ---------------------------------------------------------------------------
 # Konfiguration
@@ -191,6 +191,37 @@ def _eur(value: float) -> str:
 
 
 @st.cache_data(ttl=60)
+
+def _orig_span_html(o: dict) -> str:
+    """Streichpreis; bei UVP (Herstellerpreis) ausdrücklich so gekennzeichnet."""
+    orig = o.get("original_price")
+    if not orig:
+        return ""
+    label = '<span style="text-decoration:none;font-size:10.5px;margin-right:3px">UVP</span>' if is_uvp(o) else ""
+    return (
+        f'<span style="font-size:13px;color:var(--text-dim);margin-right:6px">{label}'
+        f'<span style="text-decoration:line-through">{_eur(orig)}</span></span>'
+    )
+
+
+def _disc_pill_html(o: dict) -> str:
+    """Rabatt-Pille; Rabatte gegenüber UVP grau, weil sie keine echte Ersparnis zeigen."""
+    disc = o.get("discount_percent")
+    if not disc:
+        return ""
+    if is_uvp(o):
+        return (
+            '<div title="Rabatt gegenüber der Herstellerempfehlung — der normale Regalpreis ist oft niedriger" '
+            'style="background:rgba(139,147,163,0.14);color:var(--text-dim);font-size:12px;font-weight:600;'
+            f'padding:2px 8px;border-radius:8px;display:inline-block;margin-top:2px">−{disc:.0f}% ggü. UVP</div>'
+        )
+    return (
+        '<div style="background:var(--green-dim);color:var(--green);font-size:12px;'
+        'font-weight:600;padding:2px 8px;border-radius:8px;display:inline-block;'
+        f'margin-top:2px">−{disc:.0f}%</div>'
+    )
+
+
 def _load_matched_products() -> dict[str, list[dict]]:
     """
     Gibt gematchte Produkte inkl. Ampel-Bewertung als serialisierbare Dict-Struktur zurück.
@@ -269,7 +300,7 @@ def _offers_to_df(offers: list[dict]) -> pd.DataFrame:
             "Produkt":    o.get("name") or "",
             "Marke":      o.get("brand") or "",
             "Preis":      o.get("sale_price"),
-            "UVP":        o.get("original_price"),
+            "Statt":      o.get("original_price"),
             "Rabatt":     o.get("discount_percent"),
             "Inhalt":     o.get("sales_unit_raw") or "",
             "Basispreis": _fmt_base_price(o),
@@ -301,7 +332,7 @@ def _join_tags(tags: list[str]) -> str:
 
 _PRICE_COLS = {
     "Preis":  st.column_config.NumberColumn("Preis €",  format="%.2f €"),
-    "UVP":    st.column_config.NumberColumn("UVP €",    format="%.2f €"),
+    "Statt":  st.column_config.NumberColumn("Statt €",  format="%.2f €", help="Streichpreis des Markts — bei Aldi oft die UVP des Herstellers"),
     "Rabatt": st.column_config.NumberColumn("Rabatt %", format="%.1f %%"),
 }
 
@@ -327,7 +358,7 @@ def _sl_add(o: dict) -> None:
         "product_name":    o.get("name") or "",
         "brand":           o.get("brand"),
         "sale_price":      o.get("sale_price"),
-        "original_price":  o.get("original_price"),
+        "original_price":  real_original_price(o),
         "base_price_text": _fmt_base_price(o),
         "sales_unit":      o.get("sales_unit_raw"),
         "market_name":     get_display_name(o.get("source") or ""),
@@ -522,7 +553,7 @@ def _savings_summary(matched: dict[str, list[dict]]) -> tuple[float, int, int, s
             o = prod["primary"]
             n_prod += 1
             markets.add(o.get("source") or "")
-            orig = o.get("original_price")
+            orig = real_original_price(o)
             sale = o.get("sale_price") or 0.0
             if orig and orig > sale:
                 s = orig - sale
@@ -741,9 +772,11 @@ def _render_offer_group(
             preview = " · ".join(_html.escape(v) for v in variant_names[:3])
             if n_var > 3:
                 preview += f" (+{n_var-3})"
+            brand_v = _html.escape(o.get("brand") or "")
             name_line = (
                 f'<span style="color:var(--text)">{n_var} Sorten</span>'
-                f'<span style="font-size:11px;color:var(--text-dim);margin-left:6px">{preview}</span>'
+                + (f' · <span style="color:var(--text-dim)">{brand_v}</span>' if brand_v else "")
+                + f'<span style="font-size:11px;color:var(--text-dim);margin-left:6px">{preview}</span>'
             )
         else:
             name_h  = _html.escape(o.get("name") or "")
@@ -757,6 +790,8 @@ def _render_offer_group(
         meta_items = []
         if unit_raw or bp_str:
             meta_items.append(_html.escape(unit_raw + (f" · {bp_str}" if bp_str else "")))
+        if o.get("deposit_value"):
+            meta_items.append(f"+ {_eur(o['deposit_value'])} Pfand")
         if rating:
             meta_items.append(_rating_dot_html(rating))
         _ov_url     = get_overview_url(src)
@@ -784,17 +819,8 @@ def _render_offer_group(
         meta_row = sep.join(meta_items)
 
         # ── Preis-Block (flat string → keine Leerzeilen im f-string-Template) ──
-        orig_span = (
-            f'<span style="font-size:13px;color:var(--text-dim);'
-            f'text-decoration:line-through;margin-right:6px">{_eur(orig)}</span>'
-            if orig else ""
-        )
-        disc_el = (
-            f'<div style="background:var(--green-dim);color:var(--green);font-size:12px;'
-            f'font-weight:600;padding:2px 8px;border-radius:8px;display:inline-block;'
-            f'margin-top:2px">−{disc:.0f}%</div>'
-            if disc else ""
-        )
+        orig_span = _orig_span_html(o)
+        disc_el   = _disc_pill_html(o)
         card_el = (
             f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
             f'💳 {_eur(card_p)} mit Karte</div>'
@@ -921,6 +947,8 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     meta_items = []
     if unit_raw or bp_str:
         meta_items.append(_html.escape(unit_raw + (f" · {bp_str}" if bp_str else "")))
+    if o.get("deposit_value"):
+        meta_items.append(f"+ {_eur(o['deposit_value'])} Pfand")
     meta_items.insert(0, _market_badge_html(src, "", get_overview_url(src)))
     date_str = _html.escape(format_german_date(o.get("valid_until")))
     if date_str:
@@ -929,17 +957,8 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
     sep      = ' <span style="opacity:0.35">·</span> '
     meta_row = sep.join(meta_items)
 
-    orig_span = (
-        f'<span style="font-size:13px;color:var(--text-dim);'
-        f'text-decoration:line-through;margin-right:6px">{_eur(orig)}</span>'
-        if orig else ""
-    )
-    disc_el = (
-        f'<div style="background:var(--green-dim);color:var(--green);font-size:12px;'
-        f'font-weight:600;padding:2px 8px;border-radius:8px;display:inline-block;'
-        f'margin-top:2px">−{disc:.0f}%</div>'
-        if disc else ""
-    )
+    orig_span = _orig_span_html(o)
+    disc_el   = _disc_pill_html(o)
     card_el = (
         f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
         f'💳 {_eur(card_p)} mit Karte</div>'
@@ -1294,7 +1313,7 @@ def _render_header() -> None:
     ]
     n_top = sum(1 for p in current if (p.get("rating") or {}).get("level") == "green")
     savings = sum(
-        max((p["primary"].get("original_price") or 0) - (p["primary"].get("sale_price") or 0), 0)
+        max((real_original_price(p["primary"]) or 0) - (p["primary"].get("sale_price") or 0), 0)
         for p in current
     )
     runs = _latest_scrape_runs()
@@ -1769,7 +1788,7 @@ with tab_all:
             "Produkt":   _o.get("name") or "",
             "Marke":     _o.get("brand") or "",
             "Preis":     _o.get("sale_price"),
-            "UVP":       _o.get("original_price"),
+            "Statt":     _o.get("original_price"),
             "Rabatt":    _o.get("discount_percent"),
             "Inhalt":    _o.get("sales_unit_raw") or "",
             "Basispreis": _fmt_base_price(_o),
@@ -1798,7 +1817,7 @@ with tab_all:
     st.caption(f"{len(df_all)} Produkte")
 
     _display_cols = ["Liste", "Wishlist", "Markt", "_markt_url", "Produkt", "Marke",
-                     "Preis", "UVP", "Rabatt", "Inhalt", "Basispreis", "Gültig bis"]
+                     "Preis", "Statt", "Rabatt", "Inhalt", "Basispreis", "Gültig bis"]
 
     if df_all.empty:
         st.info(
@@ -2091,6 +2110,14 @@ with tab_status:
                 st.success(f"Test-Push an {n_ok} Gerät(e) geschickt.")
             else:
                 st.error("Push fehlgeschlagen – Namen der notify-Dienste prüfen (Add-on-Logs).")
+    elif settings.PUSH_NOTIFY_SERVICES:
+        st.markdown(
+            '<span class="pa-pill grey">● aus</span> '
+            '<span style="color:var(--text-dim);font-size:13px">Dienst ist eingetragen, aber '
+            'die Verbindung zu Home Assistant fehlt (kein Token). Add-on neu starten; '
+            'Details stehen im Add-on-Log.</span>',
+            unsafe_allow_html=True,
+        )
     else:
         st.markdown(
             '<span class="pa-pill grey">● aus</span> '

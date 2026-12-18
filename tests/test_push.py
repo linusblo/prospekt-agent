@@ -181,3 +181,20 @@ class TestHomeAssistantPush:
     def test_http_error_counts_as_not_delivered(self):
         p = HomeAssistantPush("http://h", "t", ["a"], session=self._Session(401))
         assert p.send("T", "M") == 0
+
+
+def test_supervisor_token_from_s6_env_dir(tmp_path, monkeypatch):
+    """Token wird aus der s6-Container-Umgebung gelesen, wenn die Env-Var fehlt."""
+    import src.config.settings as settings_mod
+
+    (tmp_path / "SUPERVISOR_TOKEN").write_text("abc123\n", encoding="utf-8")
+    monkeypatch.setattr(settings_mod, "_S6_ENV_DIR", str(tmp_path))
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    monkeypatch.delenv("HA_URL", raising=False)
+    monkeypatch.delenv("HA_TOKEN", raising=False)
+    monkeypatch.setenv("PUSH_NOTIFY_SERVICES", "mobile_app_test")
+
+    s = settings_mod.Settings()
+    assert s.HA_TOKEN == "abc123"
+    assert s.HA_URL == "http://supervisor/core"
+    assert s.push_configured is True

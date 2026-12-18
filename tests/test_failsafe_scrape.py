@@ -198,3 +198,17 @@ class TestRunAdapter:
         self._run(run_agent, repo, adapter)
 
         assert _slugs(repo, "aldi_nord") == {"aldi-alt", "aldi-neu"}
+
+
+class TestRobotsPurge:
+    """Dauerhaft per robots.txt gesperrte Märkte zeigen keine Altdaten mehr."""
+
+    def test_second_robots_block_removes_stale_offers(self, run_agent, repo):
+        repo.upsert_many([_offer("alt-1"), _offer("alt-2")])
+        adapter = _FakeAdapter("trinkgut", exc=RobotsDisallowed("https://x"))
+
+        run_agent._run_adapter(adapter, repo, {"trinkgut"})
+        assert _slugs(repo, "trinkgut") == {"alt-1", "alt-2"}   # erstes Mal: behalten
+
+        run_agent._run_adapter(adapter, repo, {"trinkgut"})
+        assert _slugs(repo, "trinkgut") == set()                 # zweites Mal: weg

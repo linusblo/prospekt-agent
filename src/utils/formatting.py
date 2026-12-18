@@ -35,3 +35,20 @@ def format_german_date(
         return "—"
 
     return d.strftime("%d.%m.%Y") if with_year else d.strftime("%d.%m.")
+
+
+def is_uvp(offer: dict) -> bool:
+    """True, wenn der Streichpreis nur eine Herstellerempfehlung (UVP) ist."""
+    return (offer.get("original_price_label") or "").strip().upper() == "UVP"
+
+
+def real_original_price(offer: dict) -> float | None:
+    """
+    Streichpreis, der als echter Normalpreis gilt — für Ersparnis-Rechnungen.
+    UVP-Preise (z. B. bei Aldi) zählen nicht: sie liegen oft deutlich über
+    dem tatsächlichen Regalpreis und würden die Ersparnis schönrechnen.
+    """
+    orig = offer.get("original_price")
+    if not orig or is_uvp(offer):
+        return None
+    return orig

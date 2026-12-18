@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup, Tag
 
 from .base import SupermarketAdapter
-from ..http_client import get_session
+from ..http_client import FetchBlocked, FetchError, RobotsDisallowed, get_session
 from ..models.offer import Offer, Supermarket
 from ..models.trinkgut_description_parser import TrinkgutDescriptionParser
 from src.utils.brand_resolver import resolve_brand as _resolve_brand
@@ -19,6 +19,13 @@ log = logging.getLogger(__name__)
 _BASE_URL = "https://www.trinkgut.de"
 _OFFERS_URL = f"{_BASE_URL}/angebote"
 
+# Die Übersicht kürzt Beschreibungen auf ~50 Zeichen ("Kasten = ...").
+# Fehlen danach Gebinde oder Grundpreis, wird die Detailseite geladen —
+# höflich begrenzt, damit ein Lauf nicht hunderte Seiten abruft.
+MAX_DETAIL_FETCHES = 40
+_TRUNC_RE    = re.compile(r"\s*(\.\.\.|…)\s*$")
+_VALID_RE    = re.compile(r"Gültig\s+vom\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s+bis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_DEPOSIT_RE  = re.compile(r"zzgl\.\s*(?:€\s*)?(\d+[.,]\d{2})\s*(?:€\s*)?Pf", re.IGNORECASE)
 
 
 class TrinkgutAdapter(SupermarketAdapter):
@@ -64,16 +71,51 @@ class TrinkgutAdapter(SupermarketAdapter):
             )
             return []
 
+        valid_from, valid_until = _parse_validity(soup)
+        if valid_until is None:
+            log.warning("Trinkgut: Gültigkeitszeitraum nicht gefunden.")
+
         now = datetime.now(timezone.utc)
         offers: list[Offer] = []
+        self._detail_budget = 0 if self._html_file else MAX_DETAIL_FETCHES
         for box in containers:
             try:
                 offer = self._map_to_offer(box, now)
                 if offer:
+                    offer.valid_from  = valid_from
+                    offer.valid_until = valid_until
                     offers.append(offer)
             except Exception:
                 log.debug("Trinkgut: Box übersprungen", exc_info=True)
         return offers
+
+    def _full_description(self, short: str, detail_url: str | None) -> str:
+        """
+        Liefert die vollständige Beschreibung. Die Detailseite wird nur geladen,
+        wenn der gekürzte Text weder Gebinde noch Grundpreis hergibt.
+        """
+        if not _TRUNC_RE.search(short) or not detail_url:
+            return short
+        parsed = self._desc_parser.parse(_TRUNC_RE.sub("", short))
+        if parsed.base_price_value is not None and parsed.sales_unit_raw:
+            return short
+        if getattr(self, "_detail_budget", 0) <= 0:
+            return short
+        self._detail_budget -= 1
+        try:
+            resp = get_session().get(detail_url, cookies=self._cookies())
+        except (FetchBlocked, RobotsDisallowed) as exc:
+            log.info("Trinkgut: Detailseiten nicht abrufbar (%s) — nutze Kurztext.", exc)
+            self._detail_budget = 0
+            return short
+        except FetchError:
+            log.debug("Trinkgut: Detailseite fehlgeschlagen: %s", detail_url, exc_info=True)
+            return short
+        full = _parse_detail_description(resp.text)
+        return full or short
+
+    def _cookies(self) -> dict | None:
+        return {"market": self._market_id} if self._market_id else None
 
     def _map_to_offer(self, box: Tag, scraped_at: datetime) -> Offer | None:
         # Name
@@ -101,23 +143,29 @@ class TrinkgutAdapter(SupermarketAdapter):
         href = (link_tag.get("href") or "") if link_tag else ""
         product_slug = href.strip("/").replace("/", "-") or re.sub(r"[^\w-]", "-", name.lower())
 
-        # Beschreibung
+        # Beschreibung (Übersicht kürzt — ggf. von der Detailseite ergänzen)
         desc_tag = box.select_one(".product-description")
-        description = desc_tag.get_text(strip=True) if desc_tag else ""
+        description = desc_tag.get_text(" ", strip=True) if desc_tag else ""
+        description = _clean_text(description)
+        description = self._full_description(description, _absolute_url(href) if href else None)
+        clean_description = _TRUNC_RE.sub("", description).strip()
 
-        # Beschreibung parsen → Größe + Basispreis
-        parsed = self._desc_parser.parse(description)
+        # Beschreibung parsen → Größe + Basispreis + Pfand
+        parsed = self._desc_parser.parse(clean_description)
+        deposit = _parse_deposit(clean_description)
 
         return Offer(
             source          = Supermarket.TRINKGUT,
             product_slug    = product_slug,
             name            = name,
             brand           = _resolve_brand(name),
-            short_description = description or None,
+            short_description = clean_description or None,
             sale_price      = sale_price,
             base_price_value = parsed.base_price_value,
             base_price_unit  = parsed.base_price_unit,
             sales_unit_raw   = parsed.sales_unit_raw,
+            is_deposit_product = deposit is not None,
+            deposit_value    = deposit,
             category_ids     = ["Angebote"],
             image_url        = image_url,
             scraped_at       = scraped_at,
@@ -150,6 +198,43 @@ def _parse_price(price_tag: Tag) -> float | None:
     if m:
         return float(m.group(1))
     return None
+
+
+def _clean_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("\xa0", " ")).strip()
+
+
+def _parse_validity(soup: BeautifulSoup) -> tuple[datetime | None, datetime | None]:
+    """Liest "Gültig vom 14.12.2026 bis 19.12.2026" aus dem Seitenkopf."""
+    text = _clean_text(soup.get_text(" "))
+    m = _VALID_RE.search(text)
+    if not m:
+        return None, None
+    d1, m1, y1, d2, m2, y2 = (int(x) for x in m.groups())
+    try:
+        return (
+            datetime(y1, m1, d1, tzinfo=timezone.utc),
+            datetime(y2, m2, d2, tzinfo=timezone.utc),
+        )
+    except ValueError:
+        return None, None
+
+
+def _parse_deposit(description: str) -> float | None:
+    """"zzgl. € 3.10 Pfand" → 3.10"""
+    m = _DEPOSIT_RE.search(description or "")
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _parse_detail_description(html: str) -> str:
+    soup = BeautifulSoup(html, "lxml")
+    tag = soup.select_one('[itemprop="description"]')
+    return _clean_text(tag.get_text(" ")) if tag else ""
 
 
 def _extract_brand(name: str) -> str | None:

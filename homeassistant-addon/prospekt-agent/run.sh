@@ -42,6 +42,23 @@ else
     echo "[WARN] /data/options.json nicht gefunden — verwende Standardwerte."
 fi
 
+# ── Home-Assistant-API-Token (für Push) ─────────────────────────────────────
+# s6-overlay stellt SUPERVISOR_TOKEN nicht jedem Prozess als Umgebungsvariable
+# bereit — dann aus der Container-Umgebung von s6 nachladen.
+if [ -z "${SUPERVISOR_TOKEN:-}" ] && [ -r /run/s6/container_environment/SUPERVISOR_TOKEN ]; then
+    SUPERVISOR_TOKEN="$(cat /run/s6/container_environment/SUPERVISOR_TOKEN)"
+    export SUPERVISOR_TOKEN
+fi
+if [ -n "${PUSH_NOTIFY_SERVICES:-}" ]; then
+    if [ -n "${SUPERVISOR_TOKEN:-}" ]; then
+        echo "[INFO] Push aktiv für: ${PUSH_NOTIFY_SERVICES}"
+    else
+        echo "[WARN] Push eingetragen, aber kein SUPERVISOR_TOKEN verfügbar — Push bleibt aus."
+    fi
+else
+    echo "[INFO] Push aus (push_notify_services leer)."
+fi
+
 # Persistenter Datenbankpfad (addon_config → /config/ im Container)
 export DB_PATH="/config/offers.db"
 
