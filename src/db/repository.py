@@ -299,6 +299,36 @@ INSERT OR IGNORE INTO price_history (
 """
 
 
+# ---------------------------------------------------------------------------
+# Scrape-Läufe (Status pro Markt)
+# ---------------------------------------------------------------------------
+
+_CREATE_SCRAPE_RUNS_TABLE = """
+CREATE TABLE IF NOT EXISTS scrape_runs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    source       TEXT    NOT NULL,
+    started_at   TEXT    NOT NULL,
+    finished_at  TEXT    NOT NULL,
+    status       TEXT    NOT NULL,
+    offer_count  INTEGER NOT NULL DEFAULT 0,
+    message      TEXT
+)
+"""
+
+_CREATE_SCRAPE_RUNS_INDEX = """
+CREATE INDEX IF NOT EXISTS idx_scrape_runs_source_time
+ON scrape_runs (source, finished_at)
+"""
+
+# Mögliche Status-Werte eines Laufs
+SCRAPE_STATUS_OK         = "ok"          # Angebote geladen und gespeichert
+SCRAPE_STATUS_EMPTY      = "empty"       # Abruf ok, aber keine Angebote gefunden
+SCRAPE_STATUS_SUSPICIOUS = "suspicious"  # deutlich weniger Angebote als sonst
+SCRAPE_STATUS_BLOCKED    = "blocked"     # Server antwortet mit 403/429
+SCRAPE_STATUS_ROBOTS     = "robots"      # robots.txt verbietet den Abruf
+SCRAPE_STATUS_ERROR      = "error"       # sonstiger Fehler
+
+
 class OfferRepository:
     def __init__(self, db_path: str = "data/offers.db") -> None:
         self.db_path = Path(db_path)
@@ -328,6 +358,8 @@ class OfferRepository:
             conn.execute(_CREATE_HISTORY_INDEX_LOOKUP)
             conn.execute(_CREATE_HISTORY_INDEX_DATE)
             conn.execute(_CREATE_ALERTS_SENT_TABLE)
+            conn.execute(_CREATE_SCRAPE_RUNS_TABLE)
+            conn.execute(_CREATE_SCRAPE_RUNS_INDEX)
             # Idempotente Schema-Migrationen für bestehende DBs
             _add_column_if_missing(conn, "offers", "card_price",                "REAL")
             _add_column_if_missing(conn, "offers", "base_price_value_max",      "REAL")
@@ -471,6 +503,89 @@ class OfferRepository:
             cur = conn.execute(
                 "DELETE FROM offers WHERE source = ?", (source,)
             )
+            return cur.rowcount
+
+    def replace_offers_for_source(self, source: str, offers: list[Offer]) -> int:
+        """
+        Ersetzt alle Offers einer Source in EINER Transaktion durch die neuen.
+
+        Für Adapter ohne Datums-Felder (z. B. Trinkgut): Veraltete Angebote
+        verschwinden, aber nur wenn der neue Abruf erfolgreich war. Schlägt das
+        Einfügen fehl, bleibt der alte Stand komplett erhalten (Rollback).
+        price_history bleibt unangetastet. Gibt die Anzahl gespeicherter Offers zurück.
+        """
+        valid = [o for o in offers if o.sale_price > 0 and o.source == source]
+        if not valid:
+            raise ValueError(f"Keine gültigen Angebote für {source} – alter Stand bleibt erhalten")
+        with self._connection() as conn:
+            conn.execute("DELETE FROM offers WHERE source = ?", (source,))
+            conn.executemany(_UPSERT_OFFER, [_offer_to_row(o) for o in valid])
+        return len(valid)
+
+    # ------------------------------------------------------------------
+    # Scrape-Läufe
+    # ------------------------------------------------------------------
+
+    def record_scrape_run(
+        self,
+        source: str,
+        status: str,
+        offer_count: int,
+        started_at: datetime,
+        message: str | None = None,
+    ) -> None:
+        finished_at = datetime.now(timezone.utc).isoformat()
+        with self._connection() as conn:
+            conn.execute(
+                "INSERT INTO scrape_runs (source, started_at, finished_at, status, offer_count, message) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (source, started_at.isoformat(), finished_at, status, offer_count,
+                 (message or "")[:500] or None),
+            )
+
+    def get_typical_offer_count(self, source: str, last_n: int = 5) -> int | None:
+        """
+        Median der Angebotsanzahl der letzten Läufe mit Angeboten (ok/verdächtig).
+        Verdächtige Läufe zählen mit, damit sich der Richtwert anpasst, wenn ein
+        Markt dauerhaft weniger Angebote hat. None bei weniger als 2 Läufen.
+        """
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT offer_count FROM scrape_runs "
+                "WHERE source = ? AND status IN (?, ?) ORDER BY finished_at DESC, id DESC LIMIT ?",
+                (source, SCRAPE_STATUS_OK, SCRAPE_STATUS_SUSPICIOUS, last_n),
+            ).fetchall()
+        counts = sorted(r[0] for r in rows)
+        if len(counts) < 2:
+            return None
+        return counts[len(counts) // 2]
+
+    def get_latest_scrape_runs(self) -> list[dict]:
+        """
+        Pro Source der neueste Lauf plus Zeitpunkt des letzten erfolgreichen Laufs.
+        Sortiert nach Source.
+        """
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT r.source, r.status, r.offer_count, r.message, r.finished_at,
+                       (SELECT MAX(finished_at) FROM scrape_runs s
+                         WHERE s.source = r.source AND s.status = ?) AS last_ok_at
+                FROM scrape_runs r
+                WHERE r.id = (SELECT id FROM scrape_runs x
+                               WHERE x.source = r.source
+                               ORDER BY finished_at DESC, id DESC LIMIT 1)
+                ORDER BY r.source
+                """,
+                (SCRAPE_STATUS_OK,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def cleanup_old_scrape_runs(self, days: int = 90) -> int:
+        from datetime import timedelta
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        with self._connection() as conn:
+            cur = conn.execute("DELETE FROM scrape_runs WHERE finished_at < ?", (cutoff,))
             return cur.rowcount
 
     def cleanup_expired_offers(self) -> int:

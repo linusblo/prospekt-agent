@@ -6,10 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
-import requests
 from bs4 import BeautifulSoup, Tag
 
 from .base import SupermarketAdapter
+from ..http_client import get_session
 from ..models.offer import Offer, Supermarket
 from ..models.trinkgut_description_parser import TrinkgutDescriptionParser
 from src.utils.brand_resolver import resolve_brand as _resolve_brand
@@ -19,21 +19,18 @@ log = logging.getLogger(__name__)
 _BASE_URL = "https://www.trinkgut.de"
 _OFFERS_URL = f"{_BASE_URL}/angebote"
 
-_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "de-DE,de;q=0.9",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
 
 
 class TrinkgutAdapter(SupermarketAdapter):
-    def __init__(self, html_file: str | None = None) -> None:
+    def __init__(self, html_file: str | None = None, market_id: str | None = None) -> None:
+        """
+        market_id: Trinkgut-Markt-ID (UUID aus der Marktsuche auf trinkgut.de).
+                   Ohne ID zeigt die Website nur die überregionalen Angebote;
+                   mit Markt kommen die lokalen Angebote dazu (Cookie "market").
+        """
         self._desc_parser = TrinkgutDescriptionParser()
         self._html_file   = html_file
+        self._market_id   = (market_id or "").strip() or None
 
     @property
     def source_name(self) -> str:
@@ -50,8 +47,10 @@ class TrinkgutAdapter(SupermarketAdapter):
             log.info("Trinkgut: Lade HTML aus Datei %s", self._html_file)
             return Path(self._html_file).read_text(encoding="utf-8")
         log.info("Trinkgut: Lade %s", _OFFERS_URL)
-        resp = requests.get(_OFFERS_URL, headers=_HEADERS, timeout=30)
-        resp.raise_for_status()
+        cookies = {"market": self._market_id} if self._market_id else None
+        if self._market_id:
+            log.info("Trinkgut: Markt %s", self._market_id)
+        resp = get_session().get(_OFFERS_URL, cookies=cookies)
         return resp.text
 
     def _parse_offers(self, html: str) -> list[Offer]:

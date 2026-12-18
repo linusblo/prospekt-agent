@@ -1,0 +1,15 @@
+# Einheitliches, dunkles Design für das Prospekt-Agent-Dashboard
+[theme]
+base = "dark"
+primaryColor = "#34d399"
+backgroundColor = "#0f131a"
+secondaryBackgroundColor = "#171c26"
+textColor = "#e6eaf0"
+font = "sans serif"
+
+[client]
+# Kein "Deploy"-Button / Entwickler-Menü im Dashboard
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

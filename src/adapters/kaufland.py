@@ -6,25 +6,16 @@ import re
 from datetime import datetime, date, timezone
 from pathlib import Path
 
-import requests
 from bs4 import BeautifulSoup
 
 from .base import SupermarketAdapter
+from ..http_client import get_session
 from ..models.offer import Offer, Supermarket
 from ..models.sales_unit_parser import SalesUnitParser
 from ..models.kaufland_base_price_parser import KauflandBasePriceParser
 
 log = logging.getLogger(__name__)
 
-_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "de-DE,de;q=0.9",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
 
 _PRICE_NUM_RE = re.compile(r"\d+[,.]?\d*")
 
@@ -32,10 +23,16 @@ _PRICE_NUM_RE = re.compile(r"\d+[,.]?\d*")
 class KauflandAdapter(SupermarketAdapter):
     URL = "https://filiale.kaufland.de/angebote/uebersicht.html"
 
-    def __init__(self, html_file: str | None = None) -> None:
+    def __init__(self, html_file: str | None = None, store_id: str | None = None) -> None:
+        """
+        store_id: Kaufland-Filial-ID, z. B. "DE1350" (Arnsberg-Bruchhausen, Westring 10).
+                  Ohne ID liefert die Website die Standard-Filiale (Neckarsulm).
+                  Die Website merkt sich die Filiale im Cookie "x-aem-variant".
+        """
         self._su_parser   = SalesUnitParser()
         self._bp_parser   = KauflandBasePriceParser()
         self._html_file   = html_file
+        self._store_id    = (store_id or "").strip() or None
 
     @property
     def source_name(self) -> str:
@@ -52,8 +49,10 @@ class KauflandAdapter(SupermarketAdapter):
             log.info("Kaufland: Lade HTML aus Datei %s", self._html_file)
             return Path(self._html_file).read_text(encoding="utf-8")
         log.info("Kaufland: Lade %s", self.URL)
-        resp = requests.get(self.URL, headers=_HEADERS, timeout=30)
-        resp.raise_for_status()
+        cookies = {"x-aem-variant": self._store_id} if self._store_id else None
+        if self._store_id:
+            log.info("Kaufland: Filiale %s", self._store_id)
+        resp = get_session().get(self.URL, cookies=cookies)
         return resp.text
 
     def _parse_offers(self, html: str) -> list[Offer]:

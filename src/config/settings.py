@@ -26,6 +26,11 @@ class Settings:
                 "SMTP_EMAIL oder SMTP_PASSWORD fehlt in .env — "
                 "E-Mail-Alarm deaktiviert. Konfiguriere beide Werte für Benachrichtigungen."
             )
+        # Kaufland: Filial-ID (leer → Standard-Filiale der Website, Neckarsulm)
+        self.KAUFLAND_STORE_ID: str = os.getenv("KAUFLAND_STORE_ID", "DE1350")
+        # Trinkgut: Markt-ID (leer → nur überregionale Angebote).
+        # Standard: trinkgut Seifert, Lange Wende 111, Arnsberg-Neheim
+        self.TRINKGUT_MARKET_ID: str = os.getenv("TRINKGUT_MARKET_ID", "a8872ef8-cca3-4488-be40-8981aedf4809")
         # Edeka: Filial-ID (leer → Edeka-Adapter wird nicht geladen)
         self.EDEKA_MARKET_ID: str = os.getenv("EDEKA_MARKET_ID", "071115")
         # Combi: Bonial Store-/Publisher-ID (leer → Combi-Adapter wird nicht geladen)
@@ -41,6 +46,23 @@ class Settings:
                 "EDEKA_MARKET_ID fehlt in .env — Edeka-Adapter deaktiviert. "
                 "Setze EDEKA_MARKET_ID=<FilialID> um Edeka-Angebote zu laden."
             )
+
+        # Push-Benachrichtigungen über Home Assistant (Companion-App)
+        # Komma-getrennte notify-Dienste, z. B. "mobile_app_linus_handy,mobile_app_papa"
+        self.PUSH_NOTIFY_SERVICES: list[str] = [
+            s.strip() for s in os.getenv("PUSH_NOTIFY_SERVICES", "").split(",") if s.strip()
+        ]
+        supervisor_token = os.getenv("SUPERVISOR_TOKEN", "")
+        # Im Add-on: Supervisor-Proxy zur HA-API. Lokal: HA_URL + HA_TOKEN setzen.
+        self.HA_URL: str = os.getenv("HA_URL") or (
+            "http://supervisor/core" if supervisor_token else ""
+        )
+        self.HA_TOKEN: str = os.getenv("HA_TOKEN") or supervisor_token
+        # Link, der beim Tippen auf die Benachrichtigung geöffnet wird (optional)
+        self.DASHBOARD_URL: str = os.getenv("DASHBOARD_URL", "")
+        self.push_configured: bool = bool(
+            self.PUSH_NOTIFY_SERVICES and self.HA_URL and self.HA_TOKEN
+        )
 
 
 # Modulweite Singleton-Instanz
