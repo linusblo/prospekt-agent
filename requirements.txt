@@ -3,7 +3,7 @@ beautifulsoup4>=4.12.0,<5
 lxml>=5.0.0,<7
 pydantic>=2.5.0,<3
 python-dotenv>=1.0.0,<2
-pyyaml>=6.0.1,<7
+pyyaml>=6.0.5,<7
 rapidfuzz>=3.5.0,<5
 tzdata>=2024.1   # Zeitzonen-Daten für deutsche Ortszeit
 
