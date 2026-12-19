@@ -42,6 +42,8 @@ st.set_page_config(page_title="Prospekt-Agent", layout="wide")
 # ---------------------------------------------------------------------------
 st.markdown("""
 <style>
+/* Platzhalter in Eingabefeldern klar als Hinweis erkennbar (nicht wie ein Wert) */
+input::placeholder, textarea::placeholder { color: #8b93a3 !important; opacity: .55 !important; font-style: italic; }
 /* ── Design Tokens (passend zu .streamlit/config.toml) ─────── */
 :root {
     --bg:         #0f131a;
@@ -696,7 +698,9 @@ def _starts_in_text(vf_str: str | None) -> str:
     dt = _parse_iso_to_dt(vf_str)
     if dt is None:
         return "—"
-    days = (dt.date() - datetime.now(timezone.utc).date()).days
+    from src.utils.dates import local_now, local_tz
+    start_local = dt.astimezone(local_tz()) if dt.tzinfo else dt
+    days = (start_local.date() - local_now().date()).days
     if days <= 0:
         return "heute"
     if days == 1:
@@ -705,8 +709,136 @@ def _starts_in_text(vf_str: str | None) -> str:
         return "übermorgen"
     if days <= 13:
         return f"in {days} Tagen"
-    return f"ab {dt.strftime('%d.%m.')}"
+    return f"ab {start_local.strftime('%d.%m.')}"
 
+
+
+def _run_full_refresh() -> None:
+    """Startet scripts/run_agent.py — exakt der Lauf des Zeitplans (inkl. Sperre gegen Doppel-Läufe)."""
+    import subprocess
+    import sys as _sys
+
+    root = Path(__file__).resolve().parent.parent
+    with st.spinner("Lade alle Märkte … (dauert 1–3 Minuten)"):
+        try:
+            res = subprocess.run(
+                [_sys.executable, str(root / "scripts" / "run_agent.py")],
+                cwd=str(root), env=os.environ.copy(),
+                capture_output=True, text=True, timeout=600,
+            )
+        except subprocess.TimeoutExpired:
+            st.error("Der Abruf hat zu lange gedauert und wurde abgebrochen.")
+            return
+    st.cache_data.clear()
+    out = (res.stdout or "") + (res.stderr or "")
+    if "anderer Abruf läuft gerade" in out:
+        st.info("Ein Abruf läuft gerade schon — die Daten kommen gleich.")
+    elif res.returncode == 0:
+        st.success("✅ Angebote aktualisiert.")
+    else:
+        st.error("Kein Markt hat Daten geliefert — Details im Status-Tab und im Add-on-Log.")
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _weekly_choices() -> list:
+    from src.pipeline import match_products
+    from src.shopping.staples import build_weekly_list, shopping_window
+    from src.utils.dates import local_now
+
+    repo = OfferRepository(DB_PATH)
+    window = shopping_window(local_now().date())
+    return build_weekly_list(repo.get_staples(), match_products(repo, DB_PATH), window)
+
+
+def _render_weekly_shopping() -> None:
+    """Wocheneinkauf: günstigstes Angebot je Stammartikel in den nächsten 7 Tagen."""
+    from src.shopping.staples import StapleItem, validity_hint
+    from src.utils.dates import local_now
+
+    today = local_now().date()
+    col_h, col_b = st.columns([3, 2])
+    with col_h:
+        st.markdown(
+            '<div style="font-size:22px;font-weight:700;color:var(--text);margin-bottom:2px">'
+            'Wocheneinkauf</div>'
+            '<div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">'
+            'Günstigstes Angebot je Stammartikel in den nächsten 7 Tagen</div>',
+            unsafe_allow_html=True,
+        )
+    choices = _weekly_choices()
+
+    with col_b:
+        can_sync = settings.ha_configured and bool(settings.SHOPPING_LIST_ENTITY)
+        if st.button("📋 In HA-Einkaufsliste übernehmen", width="stretch", disabled=not can_sync,
+                     help="Ersetzt nur die 🛒-Einträge des Agenten — eure eigenen bleiben"):
+            from src.shopping.weekly import sync_ha_list
+            try:
+                n = sync_ha_list(choices, settings, today)
+                st.toast(f"{n} Artikel in der Einkaufsliste von Home Assistant.")
+            except Exception as exc:
+                st.error(f"Home Assistant hat die Liste nicht angenommen: {exc}")
+
+    if not choices:
+        st.info("Noch keine Stammartikel — unten unter „Stammartikel bearbeiten“ anlegen.")
+    for c in choices:
+        o = c.offer
+        if o is None:
+            right = '<span style="color:var(--text-dim)">diese Woche kein Angebot</span>'
+            meta = ""
+        else:
+            hint = validity_hint(o, today)
+            top = ' <span class="pa-pill green">Top-Preis</span>' if c.is_top_price else ""
+            right = f'<b style="font-size:17px">{_eur(o.get("sale_price") or 0.0)}</b>'
+            meta = _html.escape(" · ".join(x for x in (
+                o.get("brand") or "", get_display_name(o.get("source") or ""),
+                o.get("sales_unit_raw") or "", hint) if x)) + top
+        st.markdown(
+            '<div style="display:flex;justify-content:space-between;align-items:center;'
+            'padding:10px 14px;margin:4px 0;background:var(--card);border:1px solid var(--card-border);'
+            'border-radius:12px">'
+            f'<div><div style="font-weight:600">{_html.escape(c.staple.name)}</div>'
+            f'<div style="font-size:12.5px;color:var(--text-dim)">{meta}</div></div>'
+            f'<div style="text-align:right">{right}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    with st.expander("Stammartikel bearbeiten"):
+        repo = OfferRepository(DB_PATH)
+        _staples = repo.get_staples()
+        # Auch Einträge anbieten, die (noch) nicht in der Wishlist stehen — sonst gingen sie beim Speichern verloren
+        wl_names = sorted({w.name for w in repo.get_wishlist_items()} | {x.wishlist_item for x in _staples})
+        rows = [{
+            "Artikel": st_.name, "Wishlist-Eintrag": st_.wishlist_item,
+            "Marken": ", ".join(st_.brands), "Muss enthalten": ", ".join(st_.require_any),
+            "Ohne": ", ".join(st_.exclude), "Aktiv": st_.active,
+        } for st_ in _staples]
+        edited = st.data_editor(
+            pd.DataFrame(rows, columns=["Artikel", "Wishlist-Eintrag", "Marken", "Muss enthalten", "Ohne", "Aktiv"]),
+            num_rows="dynamic", hide_index=True, width="stretch", key="staples_editor",
+            column_config={
+                "Wishlist-Eintrag": st.column_config.SelectboxColumn(options=wl_names, required=True,
+                    help="Dessen Suchregeln werden genutzt"),
+                "Marken": st.column_config.TextColumn(help="Komma-getrennt, leer = Marken des Wishlist-Eintrags"),
+                "Muss enthalten": st.column_config.TextColumn(help="Mind. eines dieser Wörter, z. B. glas"),
+                "Ohne": st.column_config.TextColumn(help="Angebote mit diesen Wörtern ignorieren"),
+                "Aktiv": st.column_config.CheckboxColumn(default=True),
+            },
+        )
+        if st.button("Stammartikel speichern"):
+            def _split(v: object) -> list[str]:
+                return [x.strip() for x in str(v or "").split(",") if x.strip()]
+            staples = [
+                StapleItem(name=str(r["Artikel"]).strip(), wishlist_item=str(r["Wishlist-Eintrag"]),
+                           brands=[b.upper() for b in _split(r["Marken"])],
+                           require_any=_split(r["Muss enthalten"]), exclude=_split(r["Ohne"]),
+                           active=bool(r["Aktiv"]) if r["Aktiv"] is not None else True)
+                for r in edited.to_dict("records")
+                if str(r.get("Artikel") or "").strip() and r.get("Wishlist-Eintrag")
+            ]
+            repo.save_staples(staples)
+            st.cache_data.clear()
+            st.toast(f"{len(staples)} Stammartikel gespeichert.")
+            st.rerun()
 
 def _render_offer_group(
     item_name: str,
@@ -1148,12 +1280,12 @@ def _wishlist_form(edit_id: int | None = None) -> None:
     keywords = st.text_input(
         "Keywords (kommagetrennt)",
         value=_join_tags(ex.keywords) if ex else "",
-        placeholder="cola, coca",
+        placeholder="z. B. cola, coca",
     )
     exclude_keywords = st.text_input(
         "Exclude-Keywords (kommagetrennt)",
         value=_join_tags(ex.exclude_keywords) if ex else "",
-        placeholder="buttermilch, light",
+        placeholder="z. B. buttermilch, light",
     )
     max_price = st.number_input(
         "Max. Preis € (0 = kein Limit)",
@@ -1366,54 +1498,9 @@ with tab_hits:
             label_visibility="collapsed",
         )
     with col_refresh:
-        if st.button("↻ Aktualisieren", width="stretch"):
-            from src.adapters.aldi_nord import AldiNordAdapter
-            from src.adapters.kaufland import KauflandAdapter
-            from src.adapters.trinkgut import TrinkgutAdapter
-            adapters = [
-                AldiNordAdapter(),
-                KauflandAdapter(store_id=settings.KAUFLAND_STORE_ID),
-                TrinkgutAdapter(market_id=settings.TRINKGUT_MARKET_ID),
-            ]
-            repo_ref = OfferRepository(DB_PATH)
-
-            cleaned = repo_ref.cleanup_expired_offers()
-            if cleaned:
-                st.info(f"🧹 {cleaned} abgelaufene Angebote bereinigt.")
-
-            total = 0
-            errors: list[str] = []
-            for adp in adapters:
-                with st.spinner(f"Lade {get_display_name(adp.source_name)}…"):
-                    try:
-                        offers = adp.fetch_offers()
-                        if offers:
-                            total += repo_ref.upsert_many(offers)
-                            repo_ref.save_price_history_batch(offers)
-                    except Exception as exc:
-                        errors.append(f"{get_display_name(adp.source_name)}: {exc}")
-            st.cache_data.clear()
-            if errors:
-                for e in errors:
-                    st.error(f"Fehler: {e}")
-            if total:
-                st.success(f"✅ {total} Angebote aktualisiert.")
-
-            if settings.email_configured:
-                with st.spinner("Prüfe Alarm-Schwellen…"):
-                    from src.notifications.email_sender import EmailSender
-                    from src.notifications.alert_checker import check_and_send_alerts
-                    _repo   = OfferRepository(DB_PATH)
-                    _wl     = Wishlist.from_db(DB_PATH)
-                    _offers = _repo.get_active_offers()
-                    _m      = Matcher(_wl, food_only=True, repository=_repo)
-                    _prods  = [mp for ps in _m.match_all(_offers).values() for mp in ps]
-                    _sent   = check_and_send_alerts(
-                        _prods, _repo, EmailSender(settings),
-                        settings.DEFAULT_ALERT_RECIPIENTS,
-                    )
-                    if _sent:
-                        st.info(f"🔔 {_sent} Alarm-E-Mail(s) versendet.")
+        if st.button("↻ Aktualisieren", width="stretch",
+                     help="Startet denselben Abruf wie morgens: alle Märkte, Markt-Status, Pushs und Widget"):
+            _run_full_refresh()
 
     if search_query.strip():
         _render_search_results(search_query.strip())
@@ -1519,6 +1606,8 @@ with tab_hits:
 
 # ── Tab 2: Einkaufsliste ────────────────────────────────────────────────────
 with tab_shop:
+    _render_weekly_shopping()
+    st.divider()
     _repo_sl = OfferRepository(DB_PATH)
     sl_items = _repo_sl.get_shopping_list()
     n_sl     = len(sl_items)
@@ -1656,6 +1745,7 @@ with tab_wish:
 
             brands_list = json.loads(row.get("allowed_brands") or "[]")
             kw_list     = json.loads(row.get("keywords") or "[]")
+            ex_list     = json.loads(row.get("exclude_keywords") or "[]")
             max_price   = row.get("max_price")
             unit_filter = row.get("unit_filter")
             notes       = row.get("notes") or ""
@@ -1689,6 +1779,12 @@ with tab_wish:
                         if len(kw_list) > 4:
                             kw += f" (+{len(kw_list)-4})"
                         st.caption(f"Keywords: {kw}")
+
+                    if ex_list:
+                        ex = ", ".join(ex_list[:4])
+                        if len(ex_list) > 4:
+                            ex += f" (+{len(ex_list)-4})"
+                        st.caption(f"Ohne: {ex}")
 
                     limits = []
                     if max_price:
@@ -2088,6 +2184,13 @@ with tab_status:
 
     st.divider()
 
+    # ── Home Assistant: Einkaufsliste + Widget ──
+    _ha_list = settings.SHOPPING_LIST_ENTITY if settings.ha_configured and settings.SHOPPING_LIST_ENTITY else "aus"
+    _widget = "aktiv (Gist)" if settings.WIDGET_GIST_ID and settings.WIDGET_GITHUB_TOKEN else (
+        "Gist-ID fehlt" if settings.WIDGET_GITHUB_TOKEN else
+        "Schlüssel fehlt" if settings.WIDGET_GIST_ID else "aus")
+    st.caption(f"Wocheneinkauf → HA-Einkaufsliste: {_ha_list} · iPhone-Widget-Feed: {_widget}")
+
     # ── Push-Benachrichtigungen ──
     st.markdown("**Push-Benachrichtigungen**")
     if settings.push_configured:
@@ -2110,6 +2213,11 @@ with tab_status:
                 st.success(f"Test-Push an {n_ok} Gerät(e) geschickt.")
             else:
                 st.error("Push fehlgeschlagen – Namen der notify-Dienste prüfen (Add-on-Logs).")
+        _quiet = (f"Ruhezeit {settings.PUSH_QUIET_START}–{settings.PUSH_QUIET_END} Uhr, "
+                  "danach gesammelt" if settings.PUSH_QUIET_START and settings.PUSH_QUIET_END
+                  else "keine Ruhezeit")
+        _weekly = settings.WEEKLY_SUMMARY or "aus"
+        st.caption(f"{_quiet} · Wochen-Zusammenfassung: {_weekly}")
     elif settings.PUSH_NOTIFY_SERVICES:
         st.markdown(
             '<span class="pa-pill grey">● aus</span> '

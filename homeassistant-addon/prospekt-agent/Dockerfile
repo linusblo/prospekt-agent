@@ -8,7 +8,7 @@ WORKDIR /app
 # GIT_TAG wird von build.yaml übergeben (default: "main").
 # Für deterministische Releases: Tag setzen, build.yaml aktualisieren.
 #   --depth 1: Shallow Clone, lädt nur den Stand des angegebenen Tags/Branches.
-ARG GIT_TAG=v1.4.1
+ARG GIT_TAG=v1.5.0
 RUN git clone --depth 1 --branch ${GIT_TAG} \
         https://github.com/linusblo/prospekt-agent.git /tmp/repo \
     && cp -r /tmp/repo/src         ./src         \
@@ -17,6 +17,7 @@ RUN git clone --depth 1 --branch ${GIT_TAG} \
     && cp -r /tmp/repo/.streamlit  ./.streamlit  \
     && cp    /tmp/repo/requirements.txt . \
     && cp    /tmp/repo/wishlist.yaml    . \
+    && cp    /tmp/repo/shopping_staples.yaml . \
     && rm -rf /tmp/repo
 
 # ── Python-Abhängigkeiten ────────────────────────────────────────────────────

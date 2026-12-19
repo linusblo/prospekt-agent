@@ -8,10 +8,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Generator
 
+import yaml
+
 log = logging.getLogger(__name__)
 
 from ..models.offer import Offer
 from ..matching.wishlist import WishlistItem
+from ..shopping.staples import StapleItem
 
 # ---------------------------------------------------------------------------
 # Offers-Tabelle
@@ -236,6 +239,25 @@ CREATE TABLE IF NOT EXISTS shopping_list (
 """
 
 # ---------------------------------------------------------------------------
+# Wocheneinkauf (Stammartikel)
+# ---------------------------------------------------------------------------
+
+_CREATE_SHOPPING_STAPLES_TABLE = """
+CREATE TABLE IF NOT EXISTS shopping_staples (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    position        INTEGER NOT NULL DEFAULT 0,
+    name            TEXT    NOT NULL,
+    wishlist_item   TEXT    NOT NULL,
+    brands          TEXT    NOT NULL DEFAULT '[]',
+    require_any     TEXT    NOT NULL DEFAULT '[]',
+    exclude         TEXT    NOT NULL DEFAULT '[]',
+    active          INTEGER NOT NULL DEFAULT 1
+)
+"""
+
+_STAPLES_SEED_FILE = Path(__file__).resolve().parents[2] / "shopping_staples.yaml"
+
+# ---------------------------------------------------------------------------
 # Wishlist-Excludes-Tabelle
 # ---------------------------------------------------------------------------
 
@@ -357,6 +379,10 @@ class OfferRepository:
             conn.execute(_CREATE_OFFERS_TABLE)
             conn.execute(_CREATE_WISHLIST_TABLE)
             conn.execute(_CREATE_SHOPPING_LIST_TABLE)
+            staples_existed = _table_exists(conn, "shopping_staples")
+            conn.execute(_CREATE_SHOPPING_STAPLES_TABLE)
+            if not staples_existed:
+                _seed_staples(conn)
             conn.execute(_CREATE_WISHLIST_EXCLUDES_TABLE)
             conn.execute(_CREATE_PRICE_HISTORY_TABLE)
             conn.execute(_CREATE_HISTORY_INDEX_LOOKUP)
@@ -456,6 +482,33 @@ class OfferRepository:
         with self._connection() as conn:
             conn.execute(_UPSERT_WISHLIST, _wishlist_to_row(item, now))
         return "updated" if exists else "inserted"
+
+    # ------------------------------------------------------------------
+    # Wocheneinkauf (Stammartikel)
+    # ------------------------------------------------------------------
+
+    def get_staples(self) -> list[StapleItem]:
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM shopping_staples ORDER BY position, id"
+            ).fetchall()
+        return [
+            StapleItem(
+                name=r["name"],
+                wishlist_item=r["wishlist_item"],
+                brands=json.loads(r["brands"] or "[]"),
+                require_any=json.loads(r["require_any"] or "[]"),
+                exclude=json.loads(r["exclude"] or "[]"),
+                active=bool(r["active"]),
+            )
+            for r in rows
+        ]
+
+    def save_staples(self, staples: list[StapleItem]) -> None:
+        """Ersetzt alle Stammartikel (Reihenfolge = Position)."""
+        with self._connection() as conn:
+            conn.execute("DELETE FROM shopping_staples")
+            _insert_staples(conn, staples)
 
     def get_wishlist_items(self, active_only: bool = False) -> list[WishlistItem]:
         with self._connection() as conn:
@@ -1182,3 +1235,33 @@ def _row_to_wishlist_item(row: sqlite3.Row) -> WishlistItem:
         alert_recipients=_jload(row["alert_recipients"]),
         alert_only_green=bool(row["alert_only_green"] or 0),
     )
+
+
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone() is not None
+
+
+def _insert_staples(conn: sqlite3.Connection, staples: list[StapleItem]) -> None:
+    for pos, st in enumerate(staples):
+        conn.execute(
+            "INSERT INTO shopping_staples (position, name, wishlist_item, brands, require_any, exclude, active) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (pos, st.name, st.wishlist_item, json.dumps(st.brands, ensure_ascii=False),
+             json.dumps(st.require_any, ensure_ascii=False),
+             json.dumps(st.exclude, ensure_ascii=False), int(st.active)),
+        )
+
+
+def _seed_staples(conn: sqlite3.Connection) -> None:
+    """Übernimmt die Stammartikel aus shopping_staples.yaml — nur beim Anlegen der Tabelle."""
+    if not _STAPLES_SEED_FILE.exists():
+        return
+    try:
+        data = yaml.safe_load(_STAPLES_SEED_FILE.read_text(encoding="utf-8")) or {}
+        staples = [StapleItem(**item) for item in data.get("staples", [])]
+    except Exception:
+        log.warning("shopping_staples.yaml nicht lesbar — Wocheneinkauf startet leer.", exc_info=True)
+        return
+    _insert_staples(conn, staples)

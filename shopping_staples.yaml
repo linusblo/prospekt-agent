@@ -1,0 +1,26 @@
+# Wocheneinkauf — Artikel, die jede Woche gebraucht werden.
+# Wird beim ersten Start in die Datenbank übernommen und danach im Dashboard
+# (Tab "Einkaufsliste" → "Stammartikel bearbeiten") gepflegt.
+#
+#   wishlist_item: Wishlist-Eintrag, dessen Matching genutzt wird
+#   brands:        nur diese Marken (leer = Marken des Wishlist-Eintrags)
+#   require_any:   mind. eines dieser Wörter muss vorkommen
+#   exclude:       Angebote mit diesen Wörtern werden ignoriert
+staples:
+  - name: Cola Zero
+    wishlist_item: Coca-Cola Zero
+    brands: [COCA-COLA]
+  - name: Barilla Nudeln
+    wishlist_item: Nudeln
+    brands: [BARILLA]
+    exclude: [pesto, sauce, sugo]
+  - name: Salvus Mineralwasser (Glas)
+    wishlist_item: Salvus
+    require_any: [glas]
+  - name: Milch
+    wishlist_item: Milch
+    brands: [BÄRENMARKE, WEIHENSTEPHAN]
+    exclude: [kaffee, kaffeemilch, kondensmilch, buttermilch]
+  - name: Butter
+    wishlist_item: Butter
+    brands: [WEIHENSTEPHAN, MEGGLE]

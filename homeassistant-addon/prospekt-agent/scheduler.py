@@ -1,11 +1,16 @@
 """
-Täglicher Scraper-Scheduler für das Prospekt-Agent HA Add-on.
+Zeitplaner für das Prospekt-Agent HA Add-on.
 
-Läuft als dauerhafter supervisord-Prozess. Startet run_agent.py einmal
-täglich zur konfigurierten Uhrzeit (SCRAPE_TIME, Default: 06:00).
+Läuft als dauerhafter supervisord-Prozess und startet in deutscher Ortszeit
+(TZ, sonst Europe/Berlin):
 
-Beim ersten Start (keine DB vorhanden): sofortiger Initiallauf, damit
-das Dashboard nach dem ersten Add-on-Start direkt Daten zeigt.
+- täglich um SCRAPE_TIME (Standard 06:00) den Abruf (run_agent.py),
+- täglich 30 Min. nach Ende der Ruhezeit die zurückgehaltenen Pushs
+  (send_pushes.py), z. B. um 07:30,
+- wöchentlich zu WEEKLY_SUMMARY (Standard "sun 18:00") die Zusammenfassung
+  mit dem Wocheneinkauf (weekly_summary.py).
+
+Beim ersten Start ohne Datenbank: sofortiger Initiallauf.
 """
 from __future__ import annotations
 
@@ -14,9 +19,11 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
-import schedule
+sys.path.insert(0, "/app")
+
+from src.utils.dates import local_now, parse_hhmm  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -25,52 +32,80 @@ logging.basicConfig(
 )
 log = logging.getLogger("scheduler")
 
-SCRAPE_TIME = os.getenv("SCRAPE_TIME", "06:00")
-DB_PATH     = os.getenv("DB_PATH", "/config/offers.db")
+DB_PATH = os.getenv("DB_PATH", "/config/offers.db")
+
+_DAYS = {"mon": 0, "mo": 0, "tue": 1, "di": 1, "wed": 2, "mi": 2, "thu": 3, "do": 3,
+         "fri": 4, "fr": 4, "sat": 5, "sa": 5, "sun": 6, "so": 6}
 
 
-def run_scraper() -> None:
-    """Führt run_agent.py aus und loggt Ergebnis und Fehler klar."""
-    log.info("Starte Scraper-Lauf...")
+def _run(script: str, label: str) -> None:
+    log.info("Starte %s ...", label)
     start = datetime.now()
-    result = subprocess.run(
-        [sys.executable, "/app/scripts/run_agent.py"],
-        cwd="/app",
-        env=os.environ.copy(),
-        capture_output=False,   # Ausgabe direkt an stdout/stderr (supervisord leitet weiter)
-    )
+    result = subprocess.run([sys.executable, f"/app/scripts/{script}"], cwd="/app",
+                            env=os.environ.copy())
     elapsed = (datetime.now() - start).seconds
     if result.returncode == 0:
-        log.info("Scraper-Lauf erfolgreich abgeschlossen (Dauer: %ds).", elapsed)
-    elif result.returncode == 1:
-        # run_agent.py exitiert mit 1 wenn ALLE Sources fehlschlagen
-        log.error(
-            "Scraper-Lauf fehlgeschlagen — alle Sources konnten keine Daten liefern "
-            "(Dauer: %ds). Details siehe Logs oben.", elapsed
-        )
+        log.info("%s fertig (Dauer: %ds).", label, elapsed)
+    elif result.returncode == 1 and script == "run_agent.py":
+        log.error("%s fehlgeschlagen — kein Markt hat Daten geliefert (Dauer: %ds).", label, elapsed)
     else:
-        # Teilfehler: einzelne Sources sind abgestürzt, andere liefen durch
-        log.warning(
-            "Scraper-Lauf beendet mit Code %d (Dauer: %ds). "
-            "Einzelne Sources haben Fehler gemeldet — Details siehe Logs oben.",
-            result.returncode, elapsed,
-        )
+        log.warning("%s beendet mit Code %d (Dauer: %ds) — Details siehe oben.",
+                    label, result.returncode, elapsed)
 
 
-# ── Täglicher Lauf zur konfigurierten Uhrzeit ────────────────────────────────
-schedule.every().day.at(SCRAPE_TIME).do(run_scraper)
-log.info("Scheduler aktiv — Scraper läuft täglich um %s.", SCRAPE_TIME)
-log.info("DB-Pfad: %s", DB_PATH)
+def _weekly_slot(value: str) -> tuple[int, str] | None:
+    """"sun 18:00" → (6, "18:00"); leer/ungültig → None."""
+    parts = (value or "").strip().lower().split()
+    if len(parts) != 2 or parts[0][:3] not in _DAYS and parts[0] not in _DAYS:
+        return None
+    day = _DAYS.get(parts[0]) if parts[0] in _DAYS else _DAYS[parts[0][:3]]
+    return (day, parts[1]) if parse_hhmm(parts[1]) else None
 
-# ── Initiallauf bei Erstinstallation ─────────────────────────────────────────
-# run_agent.py läuft bereits in run.sh beim Erststart wenn die DB fehlt.
-# Hier nur als zusätzliche Absicherung falls supervisord den Scheduler
-# vor run.sh's Initiallauf startet.
-if not os.path.exists(DB_PATH):
-    log.info("DB noch nicht vorhanden — starte Initiallauf sofort.")
-    run_scraper()
 
-# ── Hauptschleife ─────────────────────────────────────────────────────────────
-while True:
-    schedule.run_pending()
-    time.sleep(30)   # 30s Polling für pünktliche Ausführung
+def build_jobs() -> list[dict]:
+    jobs: list[dict] = []
+    scrape_time = os.getenv("SCRAPE_TIME", "06:00")
+    if parse_hhmm(scrape_time):
+        jobs.append({"label": "Abruf", "script": "run_agent.py", "at": scrape_time, "day": None})
+
+    quiet_end = parse_hhmm(os.getenv("PUSH_QUIET_END", "07:00"))
+    if quiet_end and parse_hhmm(os.getenv("PUSH_QUIET_START", "22:00")):
+        catch_up = (datetime.combine(datetime.today(), quiet_end) + timedelta(minutes=30)).strftime("%H:%M")
+        jobs.append({"label": "Pushs nachholen", "script": "send_pushes.py", "at": catch_up, "day": None})
+
+    slot = _weekly_slot(os.getenv("WEEKLY_SUMMARY", "sun 18:00"))
+    if slot:
+        jobs.append({"label": "Wochen-Zusammenfassung", "script": "weekly_summary.py",
+                     "at": slot[1], "day": slot[0]})
+    return jobs
+
+
+def main() -> None:
+    jobs = build_jobs()
+    for job in jobs:
+        when = job["at"] + ("" if job["day"] is None else f" (Wochentag {job['day']})")
+        log.info("Geplant: %s um %s (Ortszeit)", job["label"], when)
+    log.info("DB-Pfad: %s", DB_PATH)
+
+    if not os.path.exists(DB_PATH):
+        log.info("DB noch nicht vorhanden — starte Initiallauf sofort.")
+        _run("run_agent.py", "Initiallauf")
+
+    last_run: dict[str, str] = {}
+    while True:
+        now = local_now()
+        stamp = now.strftime("%Y-%m-%d %H:%M")
+        for job in jobs:
+            if now.strftime("%H:%M") != job["at"]:
+                continue
+            if job["day"] is not None and now.weekday() != job["day"]:
+                continue
+            if last_run.get(job["label"]) == stamp:
+                continue
+            last_run[job["label"]] = stamp
+            _run(job["script"], job["label"])
+        time.sleep(20)
+
+
+if __name__ == "__main__":
+    main()

@@ -64,8 +64,9 @@ class TestTrinkgut:
     def test_validity_from_page_header(self, monkeypatch):
         offers, _ = _parse(monkeypatch)
         o = offers["Paulaner Spezi o. Limo"]
-        assert o.valid_from == datetime(2026, 12, 14, tzinfo=timezone.utc)
-        assert o.valid_until == datetime(2026, 12, 19, tzinfo=timezone.utc)
+        # 14.12. 00:00 bis 19.12. 23:59:59 deutscher Zeit (MEZ = UTC+1)
+        assert o.valid_from == datetime(2026, 12, 13, 23, 0, tzinfo=timezone.utc)
+        assert o.valid_until == datetime(2026, 12, 19, 22, 59, 59, tzinfo=timezone.utc)
 
     def test_truncated_description_completed_from_detail_page(self, monkeypatch):
         offers, session = _parse(monkeypatch)

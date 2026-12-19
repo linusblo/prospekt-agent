@@ -44,21 +44,12 @@ class Settings:
         # Trinkgut: Markt-ID (leer → nur überregionale Angebote).
         # Standard: trinkgut Seifert, Lange Wende 111, Arnsberg-Neheim
         self.TRINKGUT_MARKET_ID: str = os.getenv("TRINKGUT_MARKET_ID", "a8872ef8-cca3-4488-be40-8981aedf4809")
-        # Edeka: Filial-ID (leer → Edeka-Adapter wird nicht geladen)
-        self.EDEKA_MARKET_ID: str = os.getenv("EDEKA_MARKET_ID", "071115")
-        # Combi: Bonial Store-/Publisher-ID (leer → Combi-Adapter wird nicht geladen)
-        self.COMBI_STORE_ID: str = os.getenv("COMBI_STORE_ID", "DE-1031632951")
+        # Edeka / Combi: standardmäßig AUS. Edeka blockt automatische Abrufe
+        # (Bot-Schutz), Combis Prospekt-Quelle verbietet sie per robots.txt.
+        # Wer eine ID setzt, schaltet den Adapter wieder ein.
+        self.EDEKA_MARKET_ID: str = os.getenv("EDEKA_MARKET_ID", "")
+        self.COMBI_STORE_ID: str = os.getenv("COMBI_STORE_ID", "")
         self.COMBI_PUBLISHER_ID: str = os.getenv("COMBI_PUBLISHER_ID", "DE-42265682")
-        if not self.COMBI_STORE_ID:
-            log.warning(
-                "COMBI_STORE_ID fehlt in .env — Combi-Adapter deaktiviert. "
-                "Setze COMBI_STORE_ID=<Bonial-StoreID> um Combi-Angebote zu laden."
-            )
-        if not self.EDEKA_MARKET_ID:
-            log.warning(
-                "EDEKA_MARKET_ID fehlt in .env — Edeka-Adapter deaktiviert. "
-                "Setze EDEKA_MARKET_ID=<FilialID> um Edeka-Angebote zu laden."
-            )
 
         # Push-Benachrichtigungen über Home Assistant (Companion-App)
         # Komma-getrennte notify-Dienste, z. B. "mobile_app_linus_handy,mobile_app_papa"
@@ -76,6 +67,18 @@ class Settings:
         self.push_configured: bool = bool(
             self.PUSH_NOTIFY_SERVICES and self.HA_URL and self.HA_TOKEN
         )
+        # Ruhezeiten (deutsche Zeit): in diesem Fenster keine Pushs — sie werden
+        # um PUSH_QUIET_END + 30 Min. gesammelt nachgeholt. Leer = keine Ruhezeit.
+        self.PUSH_QUIET_START: str = os.getenv("PUSH_QUIET_START", "22:00")
+        self.PUSH_QUIET_END: str = os.getenv("PUSH_QUIET_END", "07:00")
+        # Wochen-Zusammenfassung per Push, z. B. "sun 18:00" (leer = aus)
+        self.WEEKLY_SUMMARY: str = os.getenv("WEEKLY_SUMMARY", "sun 18:00")
+        # To-do-Liste in Home Assistant für den Wocheneinkauf (leer = kein Abgleich)
+        self.SHOPPING_LIST_ENTITY: str = os.getenv("SHOPPING_LIST_ENTITY", "todo.shopping_list")
+        self.ha_configured: bool = bool(self.HA_URL and self.HA_TOKEN)
+        # iPhone-Widget: Angebots-Feed in ein GitHub-Gist (beides leer = aus)
+        self.WIDGET_GIST_ID: str = os.getenv("WIDGET_GIST_ID", "").strip()
+        self.WIDGET_GITHUB_TOKEN: str = os.getenv("WIDGET_GITHUB_TOKEN", "").strip()
 
 
 # Modulweite Singleton-Instanz

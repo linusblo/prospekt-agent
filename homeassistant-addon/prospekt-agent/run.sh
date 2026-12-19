@@ -26,12 +26,18 @@ pairs = {
     "SMTP_PASSWORD":   opts.get("smtp_password",   ""),
     "KAUFLAND_STORE_ID":  opts.get("kaufland_store_id",  "DE1350") or "",
     "TRINKGUT_MARKET_ID": opts.get("trinkgut_market_id", "a8872ef8-cca3-4488-be40-8981aedf4809") or "",
-    "EDEKA_MARKET_ID":    opts.get("edeka_market_id",    "071115"),
-    "COMBI_STORE_ID":     opts.get("combi_store_id",     "DE-1031632951"),
+    "EDEKA_MARKET_ID":    opts.get("edeka_market_id",    "") or "",
+    "COMBI_STORE_ID":     opts.get("combi_store_id",     "") or "",
     "COMBI_PUBLISHER_ID": opts.get("combi_publisher_id", "DE-42265682"),
     "SCRAPE_TIME":        opts.get("scrape_time",        "06:00"),
     "PUSH_NOTIFY_SERVICES": opts.get("push_notify_services", "") or "",
     "DASHBOARD_URL":        opts.get("dashboard_url",        "") or "",
+    "PUSH_QUIET_START":     opts.get("push_quiet_start",     "22:00") or "",
+    "PUSH_QUIET_END":       opts.get("push_quiet_end",       "07:00") or "",
+    "WEEKLY_SUMMARY":       opts.get("weekly_summary",       "sun 18:00") or "",
+    "SHOPPING_LIST_ENTITY": opts.get("shopping_list_entity", "todo.shopping_list") or "",
+    "WIDGET_GIST_ID":       opts.get("widget_gist_id",       "") or "",
+    "WIDGET_GITHUB_TOKEN":  opts.get("widget_github_token",  "") or "",
 }
 for k, v in pairs.items():
     v = str(v).replace("'", "'\\''")   # Shell-sicheres Escaping

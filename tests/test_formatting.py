@@ -11,7 +11,10 @@ class TestFormatGermanDate:
         assert format_german_date("2026-05-27") == "27.05.2026"
 
     def test_iso_datetime_string_with_timezone(self):
-        assert format_german_date("2026-05-27T22:00:00+00:00") == "27.05.2026"
+        # Zeitpunkte werden in deutscher Zeit gelesen (Mai = MESZ, UTC+2)
+        assert format_german_date("2026-05-27T21:59:59+00:00") == "27.05.2026"
+        assert format_german_date("2026-05-27T22:00:00+00:00") == "28.05.2026"
+        assert format_german_date("2026-12-19T00:00:00+00:00") == "19.12.2026"
 
     def test_iso_date_without_year(self):
         assert format_german_date("2026-05-27", with_year=False) == "27.05."
