@@ -11,7 +11,7 @@ def format_german_date(
     Konvertiert ein Datum in deutsches Format.
 
     "2026-05-27"                 → "27.05.2026"
-    "2026-05-27T22:00:00+00:00"  → "27.05.2026"
+    "2026-05-27T21:59:59+00:00"  → "27.05.2026"   (Zeitangaben in deutscher Zeit)
     with_year=False               → "27.05."
     datetime / date Objekt        → entsprechend formatiert
     None / leer / ungültig        → "—"
@@ -20,7 +20,7 @@ def format_german_date(
         return "—"
 
     if isinstance(value, datetime):
-        d = value.date()
+        d = _local_date(value)
     elif isinstance(value, date):
         d = value
     elif isinstance(value, str):
@@ -28,7 +28,7 @@ def format_german_date(
         if not s:
             return "—"
         try:
-            d = date.fromisoformat(s[:10])
+            d = _local_date(datetime.fromisoformat(s)) if "T" in s else date.fromisoformat(s[:10])
         except ValueError:
             return "—"
     else:
@@ -52,3 +52,11 @@ def real_original_price(offer: dict) -> float | None:
     if not orig or is_uvp(offer):
         return None
     return orig
+
+
+def _local_date(dt: datetime) -> date:
+    """Kalendertag in deutscher Zeit (UTC-Zeitpunkte von Tagesgrenzen sonst um einen Tag verschoben)."""
+    if dt.tzinfo is None:
+        return dt.date()
+    from src.utils.dates import local_tz
+    return dt.astimezone(local_tz()).date()

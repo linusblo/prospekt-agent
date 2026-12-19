@@ -24,12 +24,16 @@ Unterstützte Märkte: Aldi Nord, Kaufland, Edeka, Combi, Trinkgut.
 | `smtp_password` | — | Gmail App-Passwort (kein Account-Passwort!) |
 | `kaufland_store_id` | `DE1350` | Kaufland-Filiale (DE1350 = Arnsberg-Bruchhausen, Westring 10). Leer = Standard-Filiale Neckarsulm |
 | `trinkgut_market_id` | Seifert, Neheim | Trinkgut-Markt (UUID, Standard = trinkgut Seifert, Lange Wende 111, Arnsberg-Neheim). Leer = nur überregionale Angebote, mit Markt kommen die lokalen dazu |
-| `edeka_market_id` | `071115` | Edeka Filial-ID (071115 = EDEKA Weber, Arnsberg-Neheim) |
-| `combi_store_id` | `DE-1031632951` | Combi Bonial-Store-ID (Wochenprospekt) |
+| `edeka_market_id` | leer (aus) | Edeka Filial-ID (071115 = EDEKA Weber, Arnsberg-Neheim). Aus, weil Edeka automatische Abrufe blockt |
+| `combi_store_id` | leer (aus) | Combi Bonial-Store-ID. Aus, weil die Quelle Abrufe per robots.txt verbietet |
 | `combi_publisher_id` | `DE-42265682` | Combi Bonial-Publisher-ID |
 | `scrape_time` | `06:00` | Uhrzeit des täglichen Scraper-Laufs (HH:MM) |
 | `push_notify_services` | — | notify-Dienst(e) der Home-Assistant-App für Push, komma-getrennt (z. B. `mobile_app_linus_handy, mobile_app_papa`) |
-| `dashboard_url` | — | Link, der beim Tippen auf eine Push-Nachricht geöffnet wird (z. B. `http://192.168.178.195:8501`) |
+| `push_quiet_start` / `push_quiet_end` | `22:00` / `07:00` | Ruhezeit (deutsche Zeit): keine Pushs, danach um Ende + 30 Min. gesammelt. Leer = keine Ruhezeit |
+| `weekly_summary` | `sun 18:00` | Wochen-Zusammenfassung mit dem Wocheneinkauf per Push (Tag `mon`…`sun`). Leer = aus |
+| `shopping_list_entity` | `todo.shopping_list` | To-do-Liste in Home Assistant, in die der Wocheneinkauf kommt. Leer = aus |
+| `dashboard_url` | — | Link beim Tippen auf eine Push-Nachricht, z. B. die Seitenleisten-Adresse des Dashboards |
+| `widget_gist_id` / `widget_github_token` | — | iPhone-Widget: ID eines GitHub-Gists und ein Schlüssel nur mit Gist-Schreibrecht. Der Agent legt dort nach jedem Lauf die besten Angebote ab |
 
 ### Push-Benachrichtigungen einrichten
 
@@ -135,3 +139,19 @@ Das reicht für lokale `docker build`-Tests.
   2 s Pause pro Host, Retry nur bei Netzwerk-/Serverfehlern, Abbruch bei 403/429 (keine Umgehung von Bot-Schutz)
 - **Ausfallsicher:** Angebote eines Marktes werden nur nach erfolgreichem Abruf ersetzt;
   Status pro Markt steht im Dashboard-Tab „Status“
+
+
+## Wocheneinkauf
+
+Im Tab **Einkaufsliste** steht oben der Wocheneinkauf: für jeden Stammartikel das
+günstigste Angebot der nächsten 7 Tage (nach Grundpreis). Stammartikel werden unter
+„Stammartikel bearbeiten“ gepflegt (Marken, Pflichtwörter wie `glas`, Ausschlüsse).
+Sonntags um 18 Uhr kommt die Zusammenfassung als Push, und die Liste landet in der
+Einkaufsliste von Home Assistant. Dabei werden nur Einträge mit 🛒 ersetzt; eigene
+Einträge bleiben stehen.
+
+## Dashboard in Home Assistant
+
+Das Dashboard erscheint als **Prospekte** in der Seitenleiste und in der HA-App,
+geschützt durch den HA-Login. Der direkte Port 8501 im Heimnetz hat keinen Login und
+kann in den Netzwerk-Einstellungen des Add-ons abgeschaltet werden.

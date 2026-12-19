@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -12,6 +12,7 @@ from .base import SupermarketAdapter
 from ..http_client import FetchBlocked, FetchError, RobotsDisallowed, get_session
 from ..models.offer import Offer, Supermarket
 from ..models.trinkgut_description_parser import TrinkgutDescriptionParser
+from ..utils.dates import end_of_day_utc, start_of_day_utc
 from src.utils.brand_resolver import resolve_brand as _resolve_brand
 
 log = logging.getLogger(__name__)
@@ -212,10 +213,7 @@ def _parse_validity(soup: BeautifulSoup) -> tuple[datetime | None, datetime | No
         return None, None
     d1, m1, y1, d2, m2, y2 = (int(x) for x in m.groups())
     try:
-        return (
-            datetime(y1, m1, d1, tzinfo=timezone.utc),
-            datetime(y2, m2, d2, tzinfo=timezone.utc),
-        )
+        return start_of_day_utc(date(y1, m1, d1)), end_of_day_utc(date(y2, m2, d2))
     except ValueError:
         return None, None
 

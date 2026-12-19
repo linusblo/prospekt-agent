@@ -38,8 +38,9 @@ from src.db.repository import (
     SCRAPE_STATUS_ROBOTS,
     SCRAPE_STATUS_SUSPICIOUS,
 )
-from src.matching.matcher import Matcher
-from src.matching.wishlist import Wishlist
+from src.pipeline import (
+    flatten, match_products, purge_inactive_sources, push_new_deals, run_lock, update_widget_feed,
+)
 
 ADAPTERS: list[SupermarketAdapter] = [
     AldiNordAdapter(),
@@ -135,9 +136,16 @@ def _run_adapter(
 
 
 def main() -> None:
-    log.info("Prospekt-Agent gestartet")
-
     db_path = os.getenv("DB_PATH", "data/offers.db")
+    with run_lock(db_path) as acquired:
+        if not acquired:
+            log.warning("Ein anderer Abruf läuft gerade — dieser Lauf wird übersprungen.")
+            return
+        _run(db_path)
+
+
+def _run(db_path: str) -> None:
+    log.info("Prospekt-Agent gestartet")
     repo = OfferRepository(db_path)
 
     # ── Abgelaufene Angebote bereinigen ──
@@ -145,9 +153,12 @@ def main() -> None:
     if cleaned:
         log.info("Bereinigt: %d abgelaufene Angebote gelöscht", cleaned)
 
+    # ── Abgeschaltete Märkte: alte Angebote entfernen ──
+    purge_inactive_sources(repo, {a.source_name for a in ADAPTERS})
+
     # ── Angebote von allen Adaptern laden ──
-    # Adapter ohne Datums-Felder: alte Angebote werden ERST NACH einem
-    # erfolgreichen Abruf ersetzt (Trinkgut hat kein valid_until).
+    # Adapter ohne verlässliche Datums-Felder: alte Angebote werden ERST NACH
+    # einem erfolgreichen Abruf ersetzt.
     _SOURCES_WITHOUT_DATES = {"trinkgut"}
 
     total_offers = 0
@@ -162,21 +173,11 @@ def main() -> None:
 
     log.info("Gesamt: %d Angebote in DB (%d gesamt)", total_offers, repo.count())
 
-    # ── Wishlist laden ──
-    wishlist = Wishlist.from_db(db_path)
-    if not wishlist.items:
+    # ── Matching über alle aktiven Angebote ──
+    results_by_item = match_products(repo, db_path)
+    if not results_by_item:
         log.warning("Keine Wishlist-Einträge in DB. Bitte 'python scripts/migrate_wishlist.py' ausführen.")
         return
-    log.info("%d aktive Wunschlisten-Einträge", len(wishlist.active_items))
-
-    # ── Matching über alle aktiven Angebote ──
-    active_offers = repo.get_active_offers()
-    # Ausgeblendete Produkte (Dashboard „✕“) auch hier berücksichtigen → keine Pushs dafür
-    matcher = Matcher(
-        wishlist, food_only=True, repository=repo,
-        excluded=repo.get_all_excludes_as_matcher_dict(),
-    )
-    results_by_item = matcher.match_all(active_offers)
 
     any_match = False
     for item_name, products in results_by_item.items():
@@ -192,26 +193,23 @@ def main() -> None:
     if not any_match:
         print("\nKeine Wunschlisten-Treffer in den aktuellen Angeboten.")
 
-    # ── Push-Benachrichtigungen (Home Assistant) ──
-    if settings.push_configured:
-        from src.notifications.push_checker import send_push_notifications
-        from src.notifications.push_sender import HomeAssistantPush
+    all_products = flatten(results_by_item)
 
-        all_products = [mp for prods in results_by_item.values() for mp in prods]
-        pushed = send_push_notifications(
-            all_products, repo, HomeAssistantPush.from_settings(settings),
-            dashboard_url=settings.DASHBOARD_URL or None,
-        )
-        log.info("%d Angebot(e) per Push gemeldet.", pushed)
+    # ── iPhone-Widget: Angebots-Feed aktualisieren ──
+    update_widget_feed(repo, results_by_item, settings)
+
+    # ── Push-Benachrichtigungen (Home Assistant) ──
+    pushed = push_new_deals(repo, all_products, settings)
+    if pushed is None:
+        log.info("Push nicht konfiguriert oder Ruhezeit → übersprungen.")
     else:
-        log.info("Push nicht konfiguriert → übersprungen.")
+        log.info("%d Angebot(e) per Push gemeldet.", pushed)
 
     # ── E-Mail-Alarme prüfen ──
     if settings.email_configured:
         from src.notifications.email_sender import EmailSender
         from src.notifications.alert_checker import check_and_send_alerts
 
-        all_products = [mp for prods in results_by_item.values() for mp in prods]
         sender = EmailSender(settings)
         sent = check_and_send_alerts(
             all_products, repo, sender, settings.DEFAULT_ALERT_RECIPIENTS

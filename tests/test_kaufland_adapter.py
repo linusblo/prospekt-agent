@@ -51,7 +51,6 @@ class TestParseDateStr:
         assert dt.year == 2026
         assert dt.month == 5
         assert dt.day == 16
-        assert dt.tzinfo == timezone.utc
 
     def test_none(self):
         assert _parse_date_str(None) is None
@@ -198,8 +197,18 @@ class TestMapToOffer:
     def test_valid_dates(self, offer):
         assert offer.valid_from is not None
         assert offer.valid_until is not None
-        assert offer.valid_from.day == 13
-        assert offer.valid_until.day == 16
+        # Kalendertage gelten in deutscher Zeit: Beginn 00:00, Ende 23:59:59
+        from src.utils.dates import local_tz
+        vf = offer.valid_from.astimezone(local_tz())
+        vu = offer.valid_until.astimezone(local_tz())
+        assert (vf.day, vf.hour, vf.minute) == (13, 0, 0)
+        assert (vu.day, vu.hour, vu.minute) == (16, 23, 59)
+
+    def test_sunday_start_moves_to_monday(self):
+        from src.adapters.kaufland import _parse_date_from
+        from src.utils.dates import local_tz
+        vf = _parse_date_from("2026-12-20").astimezone(local_tz())   # Sonntag
+        assert (vf.month, vf.day, vf.weekday()) == (12, 21, 0)
 
     def test_image_url(self, offer):
         assert offer.image_url == "https://example.com/img.jpg"

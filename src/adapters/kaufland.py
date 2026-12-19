@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -13,6 +13,7 @@ from ..http_client import get_session
 from ..models.offer import Offer, Supermarket
 from ..models.sales_unit_parser import SalesUnitParser
 from ..models.kaufland_base_price_parser import KauflandBasePriceParser
+from ..utils.dates import end_of_day_utc, start_of_day_utc
 
 log = logging.getLogger(__name__)
 
@@ -193,8 +194,8 @@ class KauflandAdapter(SupermarketAdapter):
             sales_unit_raw  = sales_unit_raw,
             sales_unit      = sales_unit,
             # Gültigkeit
-            valid_from      = _parse_date_str(raw.get("dateFrom")),
-            valid_until     = _parse_date_str(raw.get("dateTo")),
+            valid_from      = _parse_date_from(raw.get("dateFrom")),
+            valid_until     = _parse_date_to(raw.get("dateTo")),
             # Bild
             image_url       = raw.get("listImage") or None,
             # Kategorien
@@ -232,15 +233,33 @@ def _parse_price_str(s: str | None) -> float | None:
         return None
 
 
-def _parse_date_str(s: str | None) -> datetime | None:
-    """Parst "YYYY-MM-DD" → UTC datetime."""
+def _parse_date_str(s: str | None) -> date | None:
+    """Parst "YYYY-MM-DD" → date."""
     if not s:
         return None
     try:
-        d = date.fromisoformat(s)
-        return datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+        return date.fromisoformat(s)
     except (ValueError, AttributeError):
         return None
+
+
+def _parse_date_from(s: str | None) -> datetime | None:
+    """
+    Beginn um 00:00 Uhr deutscher Zeit. Kaufland gibt als Wochenbeginn den
+    Sonntag an, die Märkte öffnen aber erst montags — dann gilt der Montag.
+    """
+    d = _parse_date_str(s)
+    if d is None:
+        return None
+    if d.weekday() == 6:          # Sonntag
+        d += timedelta(days=1)
+    return start_of_day_utc(d)
+
+
+def _parse_date_to(s: str | None) -> datetime | None:
+    """Ende um 23:59:59 Uhr deutscher Zeit — der letzte Tag zählt noch voll."""
+    d = _parse_date_str(s)
+    return end_of_day_utc(d) if d else None
 
 
 def _find_offers_recursive(data: object, depth: int = 0) -> list[dict]:
