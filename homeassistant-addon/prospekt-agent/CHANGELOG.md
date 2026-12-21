@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+- **Kompaktere Angebotskarten:** Händler, Top-Preis und Gültigkeit („bis Sa. 26.12.“) stehen in einer Zeile, die Karte ist etwa halb so hoch.
+- **Preis pro Liter/Kilo** groß und fett direkt unter dem Namen.
+- **＋ und ✕ stehen auch auf dem Handy rechts neben der Karte** statt darunter.
+- UVP nur noch einmal angezeigt; keine verirrten Trennpunkte mehr.
+- „Märkte OK“ zählt nur eingeschaltete Märkte (Edeka/Combi aus = nicht mitgezählt).
+- Farbpunkte im Markt-Filter passen wieder zum jeweiligen Markt.
+
 ## 1.5.0
 
 - **Wocheneinkauf:** feste Artikel (Cola Zero, Barilla Nudeln, Salvus im Glas, Milch von Bärenmarke/Weihenstephan, Butter von Weihenstephan/Meggle) mit dem günstigsten Angebot der Woche, im Dashboard bearbeitbar.

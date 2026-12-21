@@ -262,3 +262,13 @@ def test_scheduler_weekly_off(monkeypatch):
     monkeypatch.setenv("PUSH_QUIET_START", "")
     labels = {j["label"] for j in _load_scheduler().build_jobs()}
     assert labels == {"Abruf"}
+
+
+def test_active_sources_only_counts_configured_markets():
+    from types import SimpleNamespace
+    from src.pipeline import active_sources
+
+    off = SimpleNamespace(EDEKA_MARKET_ID="", COMBI_STORE_ID="")
+    assert active_sources(off) == {"aldi_nord", "kaufland", "trinkgut"}
+    on = SimpleNamespace(EDEKA_MARKET_ID="123", COMBI_STORE_ID="456")
+    assert active_sources(on) == {"aldi_nord", "kaufland", "trinkgut", "edeka", "combi"}
