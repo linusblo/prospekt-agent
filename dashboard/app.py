@@ -24,6 +24,7 @@ from src.config.settings import settings
 from src.db.repository import OfferRepository
 from src.matching.matcher import Matcher
 from src.matching.wishlist import Wishlist, WishlistItem
+from src.pipeline import active_sources
 from src.utils.formatting import format_german_date, is_uvp, real_original_price
 
 # ---------------------------------------------------------------------------
@@ -127,19 +128,50 @@ hr { border-top: 1px solid var(--card-border) !important; margin: 14px 0 !import
 .pa-pill.grey  { background: rgba(156,163,175,0.12); color: #9ca3af; }
 .pa-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
+/* ── Angebotskarte (kompakt) ──────────────────────────────── */
+.pa-offer {
+    background: var(--card); border: 1px solid var(--card-border); border-left: 4px solid #4b5563;
+    border-radius: 12px; padding: 9px 12px; margin: 2px 0;
+    display: flex; gap: 10px; align-items: center;
+}
+.pa-offer-img {
+    width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #232a38;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.pa-offer-body  { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pa-offer-top   { display: flex; align-items: baseline; gap: 8px; }
+.pa-offer-name  {
+    flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pa-offer-price { font-size: 19px; font-weight: 750; color: var(--text); white-space: nowrap; }
+.pa-offer-meta  {
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px;
+    font-size: 12px; color: var(--text-dim); line-height: 1.35;
+}
+.pa-offer-meta .pa-pill { font-size: 11px; padding: 1px 7px; }
+.pa-offer-bp    { font-size: 15px; font-weight: 750; color: var(--text); white-space: nowrap; }
+.pa-offer-save  { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Karte + Buttons bleiben auch auf dem Handy nebeneinander */
+[class*="st-key-pa-offer-"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
+[class*="st-key-pa-offer-"] [data-testid="stColumn"] { min-width: 0 !important; }
+[class*="st-key-pa-offer-"] [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; width: auto !important; }
+[class*="st-key-pa-offer-"] [data-testid="stColumn"]:last-child  { flex: 0 0 36px !important; width: 36px !important; max-width: 36px !important; }
+[class*="st-key-pa-offer-"] [data-testid="stColumn"]:last-child [data-testid="stVerticalBlock"] { gap: 6px !important; }
+[class*="st-key-pa-offer-"] .stButton > button {
+    width: 36px !important; min-width: 36px; height: 34px; min-height: 34px; padding: 0 !important;
+    font-size: 15px; line-height: 1;
+}
+
 /* ── Markt-Filter-Pills: grüne Selektion + Farbpunkte ─────── */
-[data-testid="stPills"] button[aria-pressed="true"],
-[data-testid="stPills"] button[aria-selected="true"] {
+.st-key-market_pills button[aria-pressed="true"],
+.st-key-market_pills button[aria-selected="true"] {
     background-color: var(--green-dim) !important;
     color: var(--green) !important;
     border-color: rgba(52,211,153,0.4) !important;
 }
-/* Farbpunkte je Markt (alphabetisch: aldi_nord, combi, edeka, kaufland, trinkgut) */
-[data-testid="stPills"] button:nth-of-type(1)::before { content: "● "; color: #00b2e3; }
-[data-testid="stPills"] button:nth-of-type(2)::before { content: "● "; color: #3b82f6; }
-[data-testid="stPills"] button:nth-of-type(3)::before { content: "● "; color: #ffd500; }
-[data-testid="stPills"] button:nth-of-type(4)::before { content: "● "; color: #e10915; }
-[data-testid="stPills"] button:nth-of-type(5)::before { content: "● "; color: #f39200; }
+/* Farbpunkte je Markt: werden passend zu den angezeigten Märkten erzeugt (siehe Markt-Filter) */
 </style>
 """, unsafe_allow_html=True)
 
@@ -185,23 +217,23 @@ def _distinct_categories() -> list[str]:
 
 @st.cache_data(ttl=60)
 def _latest_scrape_runs() -> list[dict]:
-    return OfferRepository(DB_PATH).get_latest_scrape_runs()
+    """Letzter Abruf je Markt — nur Märkte, die gerade eingeschaltet sind."""
+    active = active_sources(settings)
+    return [r for r in OfferRepository(DB_PATH).get_latest_scrape_runs() if r["source"] in active]
 
 
 def _eur(value: float) -> str:
     return f"{value:.2f} €".replace(".", ",")
 
 
-@st.cache_data(ttl=60)
-
 def _orig_span_html(o: dict) -> str:
     """Streichpreis; bei UVP (Herstellerpreis) ausdrücklich so gekennzeichnet."""
     orig = o.get("original_price")
     if not orig:
         return ""
-    label = '<span style="text-decoration:none;font-size:10.5px;margin-right:3px">UVP</span>' if is_uvp(o) else ""
+    label = '<span style="font-size:10.5px;margin-right:3px">UVP</span>' if is_uvp(o) else ""
     return (
-        f'<span style="font-size:13px;color:var(--text-dim);margin-right:6px">{label}'
+        f'<span style="font-size:12px;color:var(--text-dim);white-space:nowrap">{label}'
         f'<span style="text-decoration:line-through">{_eur(orig)}</span></span>'
     )
 
@@ -213,15 +245,10 @@ def _disc_pill_html(o: dict) -> str:
         return ""
     if is_uvp(o):
         return (
-            '<div title="Rabatt gegenüber der Herstellerempfehlung — der normale Regalpreis ist oft niedriger" '
-            'style="background:rgba(139,147,163,0.14);color:var(--text-dim);font-size:12px;font-weight:600;'
-            f'padding:2px 8px;border-radius:8px;display:inline-block;margin-top:2px">−{disc:.0f}% ggü. UVP</div>'
+            '<span class="pa-pill grey" title="Rabatt gegenüber der Herstellerempfehlung (UVP) — '
+            f'der normale Regalpreis ist oft niedriger">−{disc:.0f}%</span>'
         )
-    return (
-        '<div style="background:var(--green-dim);color:var(--green);font-size:12px;'
-        'font-weight:600;padding:2px 8px;border-radius:8px;display:inline-block;'
-        f'margin-top:2px">−{disc:.0f}%</div>'
-    )
+    return f'<span class="pa-pill green">−{disc:.0f}%</span>'
 
 
 def _load_matched_products() -> dict[str, list[dict]]:
@@ -541,6 +568,104 @@ def _market_badge_html(src: str, suffix: str = "", url: str | None = None) -> st
     if url:
         return f'<a href="{_html.escape(url)}" target="_blank" style="{style}">{inner}</a>'
     return f'<span style="{style}">{inner}</span>'
+
+
+_DE_WD_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+
+def _short_day(value: str | None) -> str:
+    """Kurzes Datum in deutscher Zeit, z. B. 'Sa. 26.12.'; leer ohne Datum."""
+    dt = _parse_iso_to_dt(value)
+    if dt is None:
+        return ""
+    if dt.tzinfo:
+        from src.utils.dates import local_tz
+        dt = dt.astimezone(local_tz())
+    return f"{_DE_WD_SHORT[dt.weekday()]}. {dt.strftime('%d.%m.')}"
+
+
+def _offer_card_html(
+    o: dict,
+    *,
+    rating: dict | None = None,
+    mkt_sfx: str = "",
+    upcoming: bool = False,
+    name_html: str | None = None,
+    border_color: str | None = None,
+) -> str:
+    """
+    Kompakte Angebotskarte (eine Zeile HTML, damit Markdown nichts umbricht):
+      Zeile 1: Name …                          Preis
+      Zeile 2: ● Markt · Bewertung · bis Sa. 26.12.
+      Zeile 3: 0,63 €/Liter (fett)  Packung · Pfand      Streichpreis · Rabatt
+    """
+    src      = o.get("source") or ""
+    price    = o.get("sale_price") or 0.0
+    card_p   = o.get("card_price")
+    unit_raw = (o.get("sales_unit_raw") or "").strip()
+    bp_str   = _fmt_base_price(o)
+
+    img_url = o.get("image_url") or ""
+    img_el = (
+        f'<img class="pa-offer-img" src="{_html.escape(img_url)}" alt="">'
+        if img_url else '<div class="pa-offer-img">🛒</div>'
+    )
+
+    full_name = " · ".join(x for x in (o.get("name"), o.get("brand")) if x)
+    if name_html is None:
+        name_html = f'<span>{_html.escape(o.get("name") or "")}</span>'
+        if o.get("brand"):
+            name_html += f' <span style="color:var(--text-dim);font-weight:500">· {_html.escape(o["brand"])}</span>'
+
+    # Zeile 2: Händler, Bewertung, Gültigkeit
+    status = [_market_badge_html(src, mkt_sfx, get_overview_url(src))]
+    if rating and rating.get("level") != "no_data":   # „Zu wenig Daten“ zeigt schon der graue Rand
+        status.append(_rating_dot_html(rating))
+    if upcoming:
+        starts = _short_day(o.get("valid_from"))
+        if starts:
+            status.append(f'<span class="pa-pill amber">ab {starts}</span>')
+    else:
+        until = _short_day(o.get("valid_until"))
+        if until:
+            status.append(f'<span style="white-space:nowrap">bis {until}</span>')
+
+    # Zeile 3: Grundpreis groß, dann Packung/Pfand/Kartenpreis, rechts Ersparnis
+    detail = []
+    if bp_str:
+        detail.append(f'<span class="pa-offer-bp">{_html.escape(bp_str)}</span>')
+    if unit_raw:
+        detail.append(f'<span>{_html.escape(unit_raw)}</span>')
+    if o.get("deposit_value"):
+        detail.append(f'<span style="white-space:nowrap">+ {_eur(o["deposit_value"])} Pfand</span>')
+    if card_p:
+        detail.append(f'<span style="white-space:nowrap">💳 {_eur(card_p)} mit Karte</span>')
+    save = _orig_span_html(o) + _disc_pill_html(o)
+    if save:
+        detail.append(f'<span class="pa-offer-save">{save}</span>')
+
+    border = border_color or _RATING_BORDER.get((rating or {}).get("level", "no_data"), "#4b5563")
+    return (
+        f'<div class="pa-offer" style="border-left-color:{border}">{img_el}'
+        f'<div class="pa-offer-body">'
+        f'<div class="pa-offer-top">'
+        f'<div class="pa-offer-name" title="{_html.escape(full_name, quote=True)}">{name_html}</div>'
+        f'<div class="pa-offer-price">{_eur(price)}</div></div>'
+        f'<div class="pa-offer-meta">{"".join(status)}</div>'
+        + (f'<div class="pa-offer-meta">{"".join(detail)}</div>' if detail else "")
+        + '</div></div>'
+    )
+
+
+def _offer_row_columns(widget_key: str):
+    """
+    Karte links, kleine Buttons rechts. Der Container-Key hängt die Klasse
+    'st-key-pa-offer-…' an — darüber hält das CSS die Spalten auch auf dem
+    Handy nebeneinander (Streamlit stapelt sie sonst untereinander).
+    """
+    box_key = "pa-offer-" + hashlib.md5(widget_key.encode()).hexdigest()[:12]
+    with st.container(key=box_key):
+        return st.columns([12, 1], gap="small", vertical_alignment="center")
 
 
 def _savings_summary(matched: dict[str, list[dict]]) -> tuple[float, int, int, str]:
@@ -882,106 +1007,27 @@ def _render_offer_group(
 
         src    = o.get("source") or ""
         slug   = o.get("product_slug") or ""
-        price  = o.get("sale_price") or 0.0
-        orig   = o.get("original_price")
-        disc   = o.get("discount_percent")
-        card_p = o.get("card_price")
-        unit_raw = o.get("sales_unit_raw") or ""
-        bp_str   = _fmt_base_price(o)
 
-        # ── Bild ─────────────────────────────────────────────────
-        img_url = o.get("image_url") or ""
-        img_el = (
-            f'<img src="{_html.escape(img_url)}" '
-            f'style="width:56px;height:56px;object-fit:contain;border-radius:8px;'
-            f'background:#232a38;flex-shrink:0">'
-            if img_url else
-            '<div style="width:56px;height:56px;border-radius:10px;background:#232a38;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px">🛒</div>'
-        )
-
-        # ── Name-Zeile ───────────────────────────────────────────
+        # ── Karte ────────────────────────────────────────────────
+        name_html = None
         if n_var > 1:
             preview = " · ".join(_html.escape(v) for v in variant_names[:3])
             if n_var > 3:
                 preview += f" (+{n_var-3})"
             brand_v = _html.escape(o.get("brand") or "")
-            name_line = (
-                f'<span style="color:var(--text)">{n_var} Sorten</span>'
-                + (f' · <span style="color:var(--text-dim)">{brand_v}</span>' if brand_v else "")
-                + f'<span style="font-size:11px;color:var(--text-dim);margin-left:6px">{preview}</span>'
+            name_html = (
+                f'<span>{n_var} Sorten</span>'
+                + (f' <span style="color:var(--text-dim);font-weight:500">· {brand_v}</span>' if brand_v else "")
+                + f' <span style="font-size:11px;font-weight:400;color:var(--text-dim)">{preview}</span>'
             )
-        else:
-            name_h  = _html.escape(o.get("name") or "")
-            brand_h = _html.escape(o.get("brand") or "")
-            brand_part = (
-                f' · <span style="color:var(--text-dim)">{brand_h}</span>' if brand_h else ""
-            )
-            name_line = f'<span style="color:var(--text)">{name_h}</span>{brand_part}'
-
-        # ── Meta-Zeile ───────────────────────────────────────────
-        meta_items = []
-        if unit_raw or bp_str:
-            meta_items.append(_html.escape(unit_raw + (f" · {bp_str}" if bp_str else "")))
-        if o.get("deposit_value"):
-            meta_items.append(f"+ {_eur(o['deposit_value'])} Pfand")
-        if rating:
-            meta_items.append(_rating_dot_html(rating))
-        _ov_url     = get_overview_url(src)
-        market_name = _html.escape(get_display_name(src))
-        mkt_sfx     = ""
+        mkt_sfx = ""
         if alts:
             mkt_sfx += f" +{len(alts)}"
         if p_count > 1:
             mkt_sfx += f" ×{p_count}"
-        meta_items.insert(0, _market_badge_html(src, mkt_sfx, _ov_url))
-        if upcoming:
-            starts_txt = _starts_in_text(o.get("valid_from"))
-            if starts_txt and starts_txt != "heute":
-                meta_items.append(
-                    f'<span style="background:var(--amber-dim);color:var(--amber);'
-                    f'font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px;'
-                    f'white-space:nowrap">startet {_html.escape(starts_txt)}</span>'
-                )
-        else:
-            date_str = _html.escape(format_german_date(o.get("valid_until")))
-            if date_str:
-                meta_items.append(date_str)
-
-        sep      = ' <span style="opacity:0.35">·</span> '
-        meta_row = sep.join(meta_items)
-
-        # ── Preis-Block (flat string → keine Leerzeilen im f-string-Template) ──
-        orig_span = _orig_span_html(o)
-        disc_el   = _disc_pill_html(o)
-        card_el = (
-            f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
-            f'💳 {_eur(card_p)} mit Karte</div>'
-            if card_p else ""
+        card_html = _offer_card_html(
+            o, rating=rating, mkt_sfx=mkt_sfx, upcoming=upcoming, name_html=name_html,
         )
-        price_block = (
-            f'<div style="display:flex;align-items:baseline;justify-content:flex-end">'
-            f'{orig_span}'
-            f'<span style="font-size:21px;font-weight:750;color:var(--text)">{_eur(price)}</span>'
-            f'</div>'
-            + disc_el + card_el
-        )
-
-        border_color = _RATING_BORDER.get((rating or {}).get("level", "no_data"), "#4b5563")
-        card_html = (
-            f'<div style="background:var(--card);border:1px solid var(--card-border);'
-            f'border-left:4px solid {border_color};border-radius:12px;padding:12px 16px;'
-            f'margin:4px 0;display:flex;gap:14px;align-items:center">'
-            f'{img_el}'
-            f'<div style="flex:1;min-width:0;overflow:hidden">'
-            f'<div style="font-size:15px;font-weight:600;line-height:1.3;'
-            f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{name_line}</div>'
-            f'<div style="font-size:12.5px;color:var(--text-dim);margin-top:4px;'
-            f'display:flex;gap:6px;flex-wrap:wrap;align-items:center">{meta_row}</div>'
-            f'</div>'
-            f'<div style="text-align:right;min-width:110px;flex-shrink:0">{price_block}</div>'
-            f'</div>'
-        )
-
         # ── Buttons ──────────────────────────────────────────────
         on_sl = sl_keys_snapshot is not None and (src, slug) in sl_keys_snapshot
         btn_key = _elem_key("sl", src, slug,
@@ -993,10 +1039,10 @@ def _render_offer_group(
                                   brand=o.get("brand") or "",
                                   item_scope=item_name)
 
-        c_card, c_add, c_excl = st.columns([10, 0.7, 0.7])
+        c_card, c_btns = _offer_row_columns(btn_key)
         with c_card:
             st.markdown(card_html, unsafe_allow_html=True)
-        with c_add:
+        with c_btns:
             if on_sl:
                 if st.button("✓", key=btn_key,
                              width="stretch",
@@ -1009,7 +1055,6 @@ def _render_offer_group(
                              help="Zur Einkaufsliste hinzufügen"):
                     _sl_add(o)
                     st.rerun()
-        with c_excl:
             if st.button("✕", key=excl_btn_key,
                          width="stretch",
                          help="Dauerhaft ausblenden"):
@@ -1052,74 +1097,9 @@ def _render_offer_group(
 def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) -> None:
     """Ergebnis-Card der Volltextsuche — gleiche Optik wie Wishlist-Treffer,
     aber ohne Ampel/Ausblenden/Alternativen."""
-    src    = o.get("source") or ""
-    slug   = o.get("product_slug") or ""
-    price  = o.get("sale_price") or 0.0
-    orig   = o.get("original_price")
-    disc   = o.get("discount_percent")
-    card_p = o.get("card_price")
-    unit_raw = o.get("sales_unit_raw") or ""
-    bp_str   = _fmt_base_price(o)
-
-    img_url = o.get("image_url") or ""
-    img_el = (
-        f'<img src="{_html.escape(img_url)}" '
-        f'style="width:56px;height:56px;object-fit:contain;border-radius:8px;'
-        f'background:#232a38;flex-shrink:0">'
-        if img_url else
-        '<div style="width:56px;height:56px;border-radius:10px;background:#232a38;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px">🛒</div>'
-    )
-
-    name_h  = _html.escape(o.get("name") or "")
-    brand_h = _html.escape(o.get("brand") or "")
-    brand_part = (
-        f' · <span style="color:var(--text-dim)">{brand_h}</span>' if brand_h else ""
-    )
-
-    meta_items = []
-    if unit_raw or bp_str:
-        meta_items.append(_html.escape(unit_raw + (f" · {bp_str}" if bp_str else "")))
-    if o.get("deposit_value"):
-        meta_items.append(f"+ {_eur(o['deposit_value'])} Pfand")
-    meta_items.insert(0, _market_badge_html(src, "", get_overview_url(src)))
-    date_str = _html.escape(format_german_date(o.get("valid_until")))
-    if date_str:
-        meta_items.append(date_str)
-
-    sep      = ' <span style="opacity:0.35">·</span> '
-    meta_row = sep.join(meta_items)
-
-    orig_span = _orig_span_html(o)
-    disc_el   = _disc_pill_html(o)
-    card_el = (
-        f'<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">'
-        f'💳 {_eur(card_p)} mit Karte</div>'
-        if card_p else ""
-    )
-    price_block = (
-        f'<div style="display:flex;align-items:baseline;justify-content:flex-end">'
-        f'{orig_span}'
-        f'<span style="font-size:21px;font-weight:750;color:var(--text)">{_eur(price)}</span>'
-        f'</div>'
-        + disc_el + card_el
-    )
-
-    border_color = _market_color(src)
-    card_html = (
-        f'<div style="background:var(--card);border:1px solid var(--card-border);'
-        f'border-left:3px solid {border_color};border-radius:10px;padding:10px 14px;'
-        f'margin:4px 0;display:flex;gap:12px;align-items:center">'
-        f'{img_el}'
-        f'<div style="flex:1;min-width:0;overflow:hidden">'
-        f'<div style="font-size:15px;font-weight:600;line-height:1.3;'
-        f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
-        f'<span style="color:var(--text)">{name_h}</span>{brand_part}</div>'
-        f'<div style="font-size:12.5px;color:var(--text-dim);margin-top:4px;'
-        f'display:flex;gap:6px;flex-wrap:wrap;align-items:center">{meta_row}</div>'
-        f'</div>'
-        f'<div style="text-align:right;min-width:110px;flex-shrink:0">{price_block}</div>'
-        f'</div>'
-    )
+    src  = o.get("source") or ""
+    slug = o.get("product_slug") or ""
+    card_html = _offer_card_html(o, border_color=_market_color(src))
 
     on_sl   = (src, slug) in sl_keys_snapshot
     btn_key = _elem_key("sl", src, slug,
@@ -1127,7 +1107,7 @@ def _render_search_result_card(o: dict, sl_keys_snapshot: set[tuple[str, str]]) 
                         brand=o.get("brand") or "",
                         item_scope="suche")
 
-    c_card, c_btn = st.columns([10, 0.7])
+    c_card, c_btn = _offer_row_columns(btn_key)
     with c_card:
         st.markdown(card_html, unsafe_allow_html=True)
     with c_btn:
@@ -1518,6 +1498,14 @@ with tab_hits:
         if _all_mkts:
             _disp_names  = [get_display_name(m) for m in _all_mkts]
             _disp_to_src = {get_display_name(m): m for m in _all_mkts}
+            st.markdown(
+                "<style>" + "".join(
+                    f'.st-key-market_pills button:nth-of-type({i})::before'
+                    f'{{content:"●";margin-right:6px;color:{_market_color(m)};}}'
+                    for i, m in enumerate(_all_mkts, start=1)
+                ) + "</style>",
+                unsafe_allow_html=True,
+            )
             _selected = st.pills(
                 "Märkte",
                 options=_disp_names,
@@ -2153,7 +2141,7 @@ with tab_status:
     # ── Status pro Markt (aus scrape_runs) ──
     repo_st = OfferRepository(DB_PATH)
     st.markdown("**Märkte beim letzten Abruf**")
-    runs = repo_st.get_latest_scrape_runs()
+    runs = [r for r in repo_st.get_latest_scrape_runs() if r["source"] in active_sources(settings)]
     if not runs:
         st.caption("Noch keine Abrufe protokolliert – erscheint nach dem nächsten Scraper-Lauf.")
     else:

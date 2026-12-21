@@ -26,6 +26,16 @@ log = logging.getLogger(__name__)
 KNOWN_SOURCES: tuple[str, ...] = ("aldi_nord", "kaufland", "trinkgut", "edeka", "combi")
 
 
+def active_sources(cfg: "Settings") -> set[str]:
+    """Märkte, die laut Einstellungen abgerufen werden (Edeka/Combi nur mit Filial-ID)."""
+    sources = {"aldi_nord", "kaufland", "trinkgut"}
+    if cfg.EDEKA_MARKET_ID:
+        sources.add("edeka")
+    if cfg.COMBI_STORE_ID:
+        sources.add("combi")
+    return sources
+
+
 # ---------------------------------------------------------------------------
 # Lauf-Sperre: nie zwei Abrufe gleichzeitig (Zeitplan + Button)
 # ---------------------------------------------------------------------------
