@@ -39,7 +39,8 @@ from src.db.repository import (
     SCRAPE_STATUS_SUSPICIOUS,
 )
 from src.pipeline import (
-    flatten, match_products, purge_inactive_sources, push_new_deals, run_lock, update_widget_feed,
+    flatten, match_products, purge_inactive_sources, push_new_deals, run_lock,
+    update_board_feed, update_widget_feed,
 )
 
 ADAPTERS: list[SupermarketAdapter] = [
@@ -175,6 +176,10 @@ def _run(db_path: str) -> None:
 
     # ── Matching über alle aktiven Angebote ──
     results_by_item = match_products(repo, db_path)
+
+    # ── Wandtablet: Liste aller Angebote ablegen ──
+    update_board_feed(repo, results_by_item)
+
     if not results_by_item:
         log.warning("Keine Wishlist-Einträge in DB. Bitte 'python scripts/migrate_wishlist.py' ausführen.")
         return

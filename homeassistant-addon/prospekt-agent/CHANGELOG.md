@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- **Wandtablet:** Nach jedem Abruf (und beim Start) legt der Agent eine Liste aller aktuellen Angebote unter `http://<HA-IP>:8501/app/static/angebote.json` ab. Das TileBoard zeigt sie auf einer eigenen Seite an. Nur im Heimnetz erreichbar.
+
 ## 1.5.1
 
 - **Kompaktere Angebotskarten:** Händler, Top-Preis und Gültigkeit („bis Sa. 26.12.“) stehen in einer Zeile, die Karte ist etwa halb so hoch.

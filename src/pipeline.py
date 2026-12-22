@@ -176,3 +176,22 @@ def update_widget_feed(
     except Exception:            # das Widget darf nie den Lauf kaputt machen
         log.warning("Widget-Feed fehlgeschlagen.", exc_info=True)
         return False
+
+
+# ---------------------------------------------------------------------------
+# Wandtablet (TileBoard)
+# ---------------------------------------------------------------------------
+
+def update_board_feed(
+    repository: OfferRepository,
+    results_by_item: dict[str, list[MatchedProduct]],
+) -> bool:
+    """Legt alle aktuellen Angebote als JSON fürs Wandtablet im Heimnetz ab."""
+    from src.export.board_feed import build_board_feed, write_board_feed
+
+    try:
+        write_board_feed(build_board_feed(repository.get_active_offers(), results_by_item))
+        return True
+    except Exception:            # das Tablet darf nie den Lauf kaputt machen
+        log.warning("Angebots-Liste fürs Wandtablet fehlgeschlagen.", exc_info=True)
+        return False

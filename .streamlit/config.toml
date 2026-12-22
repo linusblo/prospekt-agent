@@ -7,6 +7,10 @@ secondaryBackgroundColor = "#171c26"
 textColor = "#e6eaf0"
 font = "sans serif"
 
+[server]
+# Liefert dashboard/static/ aus: angebote.json fürs Wandtablet (TileBoard)
+enableStaticServing = true
+
 [client]
 # Kein "Deploy"-Button / Entwickler-Menü im Dashboard
 toolbarMode = "minimal"

@@ -90,6 +90,8 @@ def main() -> None:
     if not os.path.exists(DB_PATH):
         log.info("DB noch nicht vorhanden — starte Initiallauf sofort.")
         _run("run_agent.py", "Initiallauf")
+    else:
+        _run("export_board.py", "Angebots-Liste fürs Wandtablet")
 
     last_run: dict[str, str] = {}
     while True:
