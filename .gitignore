@@ -5,6 +5,9 @@ credentials/
 # Datenbank (wird lokal generiert)
 data/
 
+# Angebots-Liste fürs Wandtablet (wird nach jedem Lauf erzeugt)
+dashboard/static/angebote.json
+
 # Python
 __pycache__/
 *.pyc
